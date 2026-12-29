@@ -1,19 +1,61 @@
 # KKBP Plus
 
-Takes Koikatsu characters, poses and animations to Blender, with a launcher that installs everything for you.
+Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and animations, with a launcher that installs everything for you.
 
-## What is inside
+## KKBridge
 
-| Folder | What it is |
-|---|---|
-| `launcher/` | The window where you tick what you want. It installs the parts in your Blender and your game, and makes an asset library with the poses and animations of your own CharaStudio. |
-| `blender/kkbp/` | The importer, a fork of [KKBP](https://gitgoon.dev/kkbp-dev/KKBP_Importer): characters chosen by picture, joints and eyes like in the game, live physics for hair, skirt and body, and controls for the face with 150 faces ready to use. |
-| `blender/kkbridge_blender/` | [KKBridge](blender/kkbridge_blender/README.md): whole CharaStudio scenes, with their characters, movement, physics, scenery, lights and camera. |
-| `blender/kk_sliders/` | KK Sliders: the face and body sliders of Koikatsu on characters of other games, with a way to fix by hand a part that breaks. |
-| `blender/kk_print/` | KK Print: a character as closed STL files for a 3D printer. |
-| `blender/charastudio_click_play.py` | Click to Play: one click on an animation of the library plays it on the character. |
-| `app/` | How the AppImage is made. |
-| `studio/` | [Six plugins](studio/README.md) for CharaStudio. |
+**Your whole CharaStudio scene in Blender, with one button in each program.** The characters with their face, movement and physics, the scenery, the lights, the sky and the camera.
+
+<a href="blender/kkbridge_blender/README.md"><img src="docs/img/kkbridge-hero.jpg" width="100%" alt="A CharaStudio scene opened in Blender with KKBridge"></a>
+
+*A CharaStudio scene opened with KKBridge, with the Showcase look.*
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#as-in-charastudio"><img src="docs/img/kkbridge-same.jpg" alt="As in CharaStudio"></a><br><b><a href="blender/kkbridge_blender/README.md#as-in-charastudio">As in CharaStudio</a></b><br>The same picture, half from each program. The materials, the lights and the camera effects are rebuilt in Blender from your own copy of the game.</td>
+<td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#six-looks-for-cycles"><img src="docs/img/kkbridge-looks.jpg" alt="Six looks for Cycles"></a><br><b><a href="blender/kkbridge_blender/README.md#six-looks-for-cycles">Six looks for Cycles</a></b><br>Showcase, Reference, Anime, Artist, PBR and Manual: yours, part by part, saved with a name.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#a-whole-scene"><img src="docs/img/kkbridge-scene.jpg" alt="The whole scene"></a><br><b><a href="blender/kkbridge_blender/README.md#a-whole-scene">The whole scene</a></b><br>Map, items, lights, sky, glow, particles and the camera, with its movement and its focus.</td>
+<td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#what-comes-with-each-character"><img src="docs/img/kkbridge-motion.jpg" alt="The characters, alive"></a><br><b><a href="blender/kkbridge_blender/README.md#what-comes-with-each-character">The characters, alive</a></b><br>The exact pose and face on every frame, the gaze, and the hair and the skirt as they moved in CharaStudio.</td>
+</tr>
+</table>
+
+- **Choose by picture**: every scene, scenery and take that you exported, with its picture.
+- **[Drag and drop](blender/kkbridge_blender/README.md#drag-and-drop)**: drop a character card on Blender, and the character comes.
+- **[Characters of other games](blender/kkbridge_blender/README.md#characters-of-other-games)**: they follow the take too, face included, with the bones found on their own.
+
+**[Everything about KKBridge](blender/kkbridge_blender/README.md)**
+
+## Everything else
+
+### In Blender
+
+<table>
+<tr>
+<td width="25%" valign="top"><a href="docs/characters.md"><img src="docs/img/characters.jpg" alt="Characters"></a><br><b><a href="docs/characters.md">Characters</a></b><br>Your Koikatsu characters, chosen by picture, with joints, eyes and cloth like in the game and six looks for Cycles.</td>
+<td width="25%" valign="top"><a href="docs/edit-character.md"><img src="docs/img/edit-character.jpg" alt="Edit character"></a><br><b><a href="docs/edit-character.md">Edit character</a></b><br>The sliders of the character maker inside Blender: face, body and the ones of KKABMX. Clothes and hair follow.</td>
+<td width="25%" valign="top"><a href="docs/faces.md"><img src="docs/img/faces.jpg" alt="150 faces"></a><br><b><a href="docs/faces.md">150 faces</a></b><br>Five faces for each of thirty emotions, with one click, and controls on the face to make your own.</td>
+<td width="25%" valign="top"><a href="docs/poses-and-animations.md"><img src="docs/img/poses.jpg" alt="Poses and animations"></a><br><b><a href="docs/poses-and-animations.md">Poses and animations</a></b><br>The ones of your own CharaStudio in the Asset Browser. Click to Play: one click, and the character moves.</td>
+</tr>
+<tr>
+<td width="25%" valign="top"><a href="docs/physics.md"><img src="docs/img/physics.svg" alt="Live physics"></a><br><b><a href="docs/physics.md">Live physics</a></b><br>Hair, skirt and body move while you play the animation, and the clothes stay outside the body.</td>
+<td width="25%" valign="top"><a href="blender/kk_sliders/README.md"><img src="docs/img/kk-sliders.svg" alt="KK Sliders"></a><br><b><a href="blender/kk_sliders/README.md">KK Sliders</a></b><br>Koikatsu's face and body sliders on characters of other games. If a part breaks, you fix it with a click.</td>
+<td width="25%" valign="top"><a href="blender/kk_print/README.md"><img src="docs/img/kk-print.jpg" alt="KK Print"></a><br><b><a href="blender/kk_print/README.md">KK Print</a></b><br>A character as closed STL files for a 3D printer, whole or in pieces, in any pose.</td>
+<td width="25%" valign="top"><a href="docs/launcher.md"><img src="docs/img/launcher.jpg" alt="Launcher"></a><br><b><a href="docs/launcher.md">Launcher</a></b><br>Tick what you want and it goes to its place, in Blender and in the game, with a backup of what was there.</td>
+</tr>
+</table>
+
+### In CharaStudio
+
+<table>
+<tr>
+<td width="25%" valign="top"><a href="docs/studio-export.md"><img src="docs/img/studio-export.svg" alt="Studio Export"></a><br><b><a href="docs/studio-export.md">Studio Export</a></b><br>A PMX button: the selected character, as it is in Studio, ready for Blender.</td>
+<td width="25%" valign="top"><a href="docs/studio-motion.md"><img src="docs/img/studio-motion.svg" alt="Studio Motion"></a><br><b><a href="docs/studio-motion.md">Studio Motion</a></b><br>EXPORT ALL takes the whole scene to Blender with one button. Also a single frame, or only the scenery.</td>
+<td width="25%" valign="top"><a href="docs/partial-replace.md"><img src="docs/img/partial-replace.svg" alt="Partial Replace"></a><br><b><a href="docs/partial-replace.md">Partial Replace</a></b><br>Changes only the hair, the face, the body, the clothes or the accessories, taken from another card.</td>
+<td width="25%" valign="top"><a href="docs/full-faces.md"><img src="docs/img/full-faces.svg" alt="Full Faces"></a><br><b><a href="docs/full-faces.md">Full Faces</a></b><br>The faces you save keep every detail: sliders, eyebrows, mouth and gaze.</td>
+</tr>
+</table>
 
 ## What you need
 
@@ -35,6 +77,19 @@ Everything is in the [latest release](../../releases/latest). Close CharaStudio 
 1. In Blender, install **MMD Tools** from **Edit > Preferences > Get Extensions**.
 2. In **Edit > Preferences > Add-ons > Install from Disk**, choose `kkbp-….zip`, and any of `charastudio_click_play-….zip`, `kkbridge_blender-….zip`, `kk_sliders-….zip` and `kk_print-….zip`. Enable them.
 3. Unzip the `KKBP.….zip` files, and `KKBridge-….zip` for whole scenes, on the folder of the game, where `CharaStudio.exe` is.
+
+## What is in each folder
+
+| Folder | What it is |
+|---|---|
+| `launcher/` | The window where you tick what you want. It installs the parts in your Blender and your game, and makes an asset library with the poses and animations of your own CharaStudio. |
+| `blender/kkbp/` | The importer, a fork of [KKBP](https://gitgoon.dev/kkbp-dev/KKBP_Importer): characters chosen by picture, joints and eyes like in the game, live physics for hair, skirt and body, and controls for the face with 150 faces ready to use. |
+| `blender/kkbridge_blender/` | [KKBridge](blender/kkbridge_blender/README.md): whole CharaStudio scenes, with their characters, movement, physics, scenery, lights and camera. |
+| `blender/kk_sliders/` | KK Sliders: the face and body sliders of Koikatsu on characters of other games, with a way to fix by hand a part that breaks. |
+| `blender/kk_print/` | KK Print: a character as closed STL files for a 3D printer. |
+| `blender/charastudio_click_play.py` | Click to Play: one click on an animation of the library plays it on the character. |
+| `app/` | How the AppImage is made. |
+| `studio/` | [Six plugins](studio/README.md) for CharaStudio. |
 
 ## Make it from the source
 

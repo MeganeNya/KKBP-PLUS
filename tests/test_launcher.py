@@ -1,4 +1,5 @@
-"""Checks that the launcher updates itself from a made-up newer release, and that a broken update does no harm.
+"""Checks that the launcher updates itself from a made-up newer release, that a broken update does no harm, and that
+without internet it uses the parts that came with it.
 
 python3 tests/test_launcher.py     (a few seconds)
 Make dist/ first, with tools/make_release.py.
@@ -46,6 +47,17 @@ def offered(command):
         process.terminate()
         process.wait()
 
+
+nowhere = "https://127.0.0.1:9"            # nothing answers there
+spare = launcher.Source(nowhere, ROOT / "dist")
+assert spare.catalog()["launcher"]["version"] == launcher.VERSION and not spare.web, "without internet, the parts that came with it"
+spare = launcher.Source(str(newer), ROOT / "dist")
+assert spare.catalog()["launcher"]["version"] == "99.0.0" and spare.address == str(newer), "with an answer, the release"
+try:
+    launcher.Source(nowhere).catalog()
+    raise SystemExit("an address that does not answer has to say so")
+except launcher.Stop:
+    pass
 
 command, opened = [sys.executable, str(ROOT / "launcher" / "launcher.py")], []
 try:

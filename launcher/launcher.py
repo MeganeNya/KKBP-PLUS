@@ -378,8 +378,10 @@ class Inventory:
 # ---------------------------------------------------------------- the source of the downloads
 
 class Source:
-    def __init__(self, address):
-        self.address = address.rstrip("/")
+    """Where the parts come from. `spare` is the folder used instead when the address does not answer the first time."""
+
+    def __init__(self, address, spare=None):
+        self.address, self.spare = address.rstrip("/"), spare
         self.web = self.address.startswith("https://")
 
     def open(self, name):
@@ -392,9 +394,14 @@ class Source:
     def catalog(self):
         try:
             with self.open("catalog.json") as f:
-                return json.loads(f.read().decode("utf-8"))
+                found = json.loads(f.read().decode("utf-8"))
         except (OSError, ValueError) as error:
+            if self.spare and (self.spare / "catalog.json").is_file():
+                self.__init__(str(self.spare))
+                return self.catalog()
             raise Stop(f"The list of downloads could not be read ({error})")
+        self.spare = None           # from here on everything comes from the same place
+        return found
 
     def fetch(self, part, folder, progress):
         target = Path(folder) / part["file"]
@@ -937,11 +944,15 @@ def renewed():
 
 def main():
     parser = argparse.ArgumentParser(description="KKBP Plus launcher")
-    parser.add_argument("--source", default=(HERE / "source.txt").read_text(encoding="utf-8").strip() if (HERE / "source.txt").is_file() else str(HERE.parent / "dist"))
+    parser.add_argument("--source")
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--no-window", action="store_true")
     options = parser.parse_args()
-    Page.source = Source(options.source)
+    inside = Path(getattr(sys, "_MEIPASS", HERE.parent)) / "dist"       # the parts that came with the launcher
+    if options.source or not (HERE / "source.txt").is_file():
+        Page.source = Source(options.source or str(inside))
+    else:
+        Page.source = Source((HERE / "source.txt").read_text(encoding="utf-8").strip(), inside)
     server = ThreadingHTTPServer(("127.0.0.1", options.port), Page)
     address = f"http://127.0.0.1:{server.server_port}/?k={KEY}"
     threading.Thread(target=server.serve_forever, daemon=True).start()

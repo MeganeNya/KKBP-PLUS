@@ -1,5 +1,7 @@
 # KK Print: Koikatsu character to STL
 
+![A character as an STL file, from the front, the back and close](../../docs/img/kk-print-large.jpg)
+
 A Blender 5.2 add-on that turns a Koikatsu character into closed, printable STL files with one click.
 
 ## Use
