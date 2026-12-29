@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KKBP Plus</title>
+<style>
+@font-face { font-family: Nunito; src: url("/Nunito.ttf?k=__KEY__") format("truetype"); font-weight: 200 1000; }
+:root {
+  --deep: #071633; --panel: #0e2855; --raised: #163a74; --line: #2b5a9e; --glow: #3ec6ff; --text: #ecf5ff; --soft: #a3c1e6;
+  --good: #7fe7c0; --warn: #ffce73; --bad: #ff9c9c; --bar: 152px;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 600 16px/1.4 Nunito, "Noto Sans CJK JP", "Yu Gothic UI", "Segoe UI", sans-serif; color: var(--text); overflow: hidden; user-select: none;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 2px, transparent 2px 5px),
+    radial-gradient(90% 70% at 50% 0%, #1c4c93 0%, #0f2f66 42%, var(--deep) 100%);
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--glow); outline-offset: 3px; }
+[hidden] { display: none !important; }
+h2 { margin: 0; font-size: 19px; font-weight: 800; white-space: nowrap; }
+dialog h2, .stage h2 { white-space: normal; }
+p { margin: 0; }
+.soft { color: var(--soft); }
+.small { font-size: 14px; }
+.scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+/* screens */
+main { position: absolute; inset: 0 0 var(--bar); }
+.screen { position: absolute; inset: 0; padding: 34px 48px 14px; opacity: 0; visibility: hidden; transform: scale(.965); transition: opacity .28s, transform .34s cubic-bezier(.2,.9,.3,1), visibility 0s .3s; }
+.screen.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.panel { background: linear-gradient(180deg, rgba(27,68,132,.62), rgba(11,32,70,.72)); border: 2px solid rgba(94,155,226,.38); border-radius: 26px; box-shadow: 0 10px 28px rgba(2,9,26,.42), inset 0 1px 0 rgba(255,255,255,.12); }
+
+/* welcome: one big channel */
+#welcome { padding: 34px 48px 20px; }
+.cover { position: relative; height: 100%; border-radius: 38px; overflow: hidden; border: 3px solid rgba(132,196,255,.55); box-shadow: 0 16px 44px rgba(1,8,26,.55); background: linear-gradient(160deg, #2a6bc0, #123a7c 48%, #0a2150); }
+.cover > svg, .cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.wave { animation: drift 15s ease-in-out infinite alternate; }
+.wave.b { animation-duration: 21s; animation-direction: alternate-reverse; }
+@keyframes drift { from { transform: translateX(-70px); } to { transform: translateX(70px); } }
+.brand { position: absolute; left: 6.5%; top: 50%; transform: translateY(-54%); }
+.logo { display: flex; align-items: center; gap: 18px; font-size: clamp(64px, 9.4vw, 124px); font-weight: 900; line-height: 1; letter-spacing: -.035em; text-shadow: 0 5px 24px rgba(3,15,44,.45); }
+.logo i { display: grid; place-items: center; width: .74em; height: .74em; border-radius: 50%; background: linear-gradient(180deg, #8be2ff, #25aef0); box-shadow: 0 6px 22px rgba(39,176,242,.5), inset 0 2px 0 rgba(255,255,255,.6); }
+.logo svg { width: 58%; }
+.brand p { margin-top: 18px; font-size: 22px; font-weight: 700; max-width: 21em; text-shadow: 0 2px 12px rgba(3,15,44,.6); }
+.version { position: absolute; right: 28px; bottom: 20px; font-size: 14px; color: #cfe4ff; }
+
+/* folders */
+#folders.screen { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-content: center; grid-auto-rows: min(100%, 440px); }
+.place { padding: 28px 30px; display: flex; flex-direction: column; min-width: 0; }
+.place header { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.place header svg { width: 64px; height: 64px; flex: none; color: var(--glow); }
+.place h2 { font-size: 29px; }
+.state { display: flex; gap: 9px; align-items: flex-start; font-size: 15px; }
+.state::before { content: ""; flex: none; width: 11px; height: 11px; margin-top: 5px; border-radius: 50%; background: var(--soft); }
+.state.good::before { background: var(--good); box-shadow: 0 0 10px var(--good); }
+.state.warn { color: var(--warn); } .state.warn::before { background: var(--warn); }
+.state.bad { color: var(--bad); } .state.bad::before { background: var(--bad); }
+.path { margin-top: 14px; padding: 12px 15px; border-radius: 14px; background: rgba(4,16,42,.55); font-size: 14.5px; overflow-wrap: anywhere; user-select: text; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.place footer { margin-top: auto; padding-top: 18px; display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { white-space: nowrap; padding: 9px 21px; border-radius: 99px; font-weight: 800; background: linear-gradient(180deg, #2a62ae, #1a4585); border: 2px solid rgba(122,184,246,.5); transition: border-color .15s, box-shadow .15s, filter .15s; }
+.pill:hover:not(:disabled) { border-color: var(--glow); box-shadow: 0 0 16px rgba(62,198,255,.45); }
+.pill:disabled { opacity: .45; cursor: default; }
+.pill.on { background: linear-gradient(180deg, #55cdff, #1f9fe0); color: #04203f; border-color: #a9e6ff; }
+.pill.slim { padding: 5px 15px; font-size: 14.5px; }
+
+/* parts: the channels */
+#parts.screen { display: flex; flex-direction: column; gap: 14px; }
+.channels { flex: 1; min-height: 0; display: grid; grid-template: 1fr 1fr / repeat(3, 1fr); gap: 20px 22px; }
+.channels.many { grid-template: repeat(3, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); gap: 14px 16px; }
+.channel { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-height: 0; border-radius: 30px / 34px; border: 3px solid rgba(110,167,232,.4); background: linear-gradient(180deg, #17407d, #0c2550); box-shadow: 0 8px 20px rgba(2,9,26,.4), inset 0 1px 0 rgba(255,255,255,.14); transition: transform .16s, filter .2s, background .2s; }
+.channel svg.art { height: 40%; max-height: 104px; min-height: 48px; transition: color .2s; color: #6f97cb; }
+.channel b { font-size: 21px; font-weight: 800; line-height: 1.1; }
+.channel small { font-size: 14px; color: var(--soft); }
+.channel::after { content: ""; position: absolute; inset: -7px; border-radius: 35px / 39px; border: 4px solid var(--glow); opacity: 0; pointer-events: none; }
+button.channel:hover:not([aria-disabled=true])::after, button.channel:focus-visible::after { opacity: 1; animation: pulse 1.15s ease-in-out infinite alternate; }
+button.channel:hover:not([aria-disabled=true]) { transform: scale(1.025); }
+button.channel:focus-visible { outline: none; }
+@keyframes pulse { from { box-shadow: 0 0 4px var(--glow); opacity: .7; } to { box-shadow: 0 0 22px var(--glow); opacity: 1; } }
+.channel[aria-pressed=true] { background: linear-gradient(180deg, #2f83d3, #15509b); border-color: #9bdcff; }
+.channel[aria-pressed=true] svg.art { color: #fff; }
+.channel[aria-pressed=true] small { color: #d9ecff; }
+.channel[aria-disabled=true] { cursor: default; filter: saturate(.55) brightness(.72); }
+.channel small.good, .row .good { color: var(--good); }
+.row:disabled { cursor: default; background: none; }
+.row:disabled > .tick { opacity: .3; }
+.channel.empty { background: rgba(8,26,60,.45); border-color: rgba(94,147,212,.2); box-shadow: inset 0 3px 14px rgba(2,9,26,.45); }
+.channel.empty svg { width: 54px; opacity: .16; }
+.many .channel { gap: 4px; border-radius: 24px / 28px; } .many .channel::after { border-radius: 29px / 33px; }
+.many .channel svg.art { height: 38%; min-height: 30px; } .many .channel b { font-size: 18px; } .many .channel small { font-size: 13px; }
+.many .tick { top: 9px; right: 11px; width: 26px; height: 26px; } .many .tick svg { width: 14px; }
+.tick { position: absolute; top: 13px; right: 15px; width: 31px; height: 31px; border-radius: 50%; border: 2.5px solid rgba(140,190,245,.55); display: grid; place-items: center; }
+.tick svg { width: 17px; opacity: 0; transform: scale(.4); transition: .18s; }
+[aria-pressed=true] > .tick { background: #fff; border-color: #fff; color: #1670c4; }
+[aria-pressed=true] > .tick svg { opacity: 1; transform: none; }
+.about { min-height: 46px; text-align: center; font-size: 16px; display: grid; place-items: center; }
+
+/* character */
+#character.screen { display: grid; grid-template-columns: 1.45fr 1fr; gap: 24px; }
+.box { padding: 20px 22px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.box > header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.search { width: 210px; min-width: 0; flex-shrink: 1; padding: 7px 16px; border-radius: 99px; border: 2px solid rgba(110,167,232,.4); background: rgba(4,16,42,.55); font-size: 15px; user-select: text; }
+.search::placeholder { color: #8babd3; }
+.cards { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px; align-content: start; padding: 5px; }
+.card { border-radius: 15px; overflow: hidden; border: 3px solid transparent; background: rgba(4,16,42,.55); text-align: center; }
+.card img { display: block; width: 100%; aspect-ratio: 252 / 352; object-fit: cover; background: #0b2450; }
+.card span { display: block; padding: 5px 7px 6px; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card:hover { border-color: rgba(62,198,255,.6); }
+.card[aria-pressed=true] { border-color: var(--glow); box-shadow: 0 0 18px rgba(62,198,255,.55); background: #1c62ae; }
+.side { display: flex; flex-direction: column; gap: 18px; min-height: 0; min-width: 0; }
+.rows { flex: 1; min-height: 0; margin: 0 -8px; }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 10px; border-radius: 12px; text-align: left; }
+.row:hover { background: rgba(62,198,255,.13); }
+.row .tick { position: static; width: 23px; height: 23px; flex: none; }
+.row .tick svg { width: 13px; }
+.row[aria-pressed=true] > .tick { background: var(--glow); border-color: var(--glow); color: #04203f; }
+.row span.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.both { display: flex; gap: 8px; }
+
+/* install */
+#install.screen { display: grid; grid-template-columns: 1fr 1.25fr; gap: 26px; }
+.steps { padding: 26px 26px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.step { display: flex; align-items: center; gap: 16px; padding: 11px 14px; border-radius: 16px; color: var(--soft); }
+.step .dot { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(110,167,232,.45); display: grid; place-items: center; }
+.step .dot svg { width: 18px; opacity: 0; }
+.step.now { background: rgba(62,198,255,.15); color: var(--text); }
+.step.now .dot { border-color: var(--glow); box-shadow: 0 0 14px rgba(62,198,255,.6); }
+.step.done { color: var(--text); } .step.done .dot { background: var(--glow); border-color: var(--glow); color: #04203f; } .step.done .dot svg { opacity: 1; }
+.step.failed { color: var(--bad); } .step.failed .dot { border-color: var(--bad); }
+.stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 26px 34px; text-align: center; min-width: 0; min-height: 0; }
+.ring { position: relative; width: min(250px, 34vh); aspect-ratio: 1; }
+.ring svg { width: 100%; height: 100%; overflow: visible; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 9; stroke: rgba(4,16,42,.6); }
+.ring .fill { stroke: var(--glow); stroke-linecap: round; stroke-dasharray: 327; stroke-dashoffset: 327; transition: stroke-dashoffset .4s; filter: drop-shadow(0 0 5px rgba(62,198,255,.8)); }
+.ring.busy svg { animation: turn 1.5s linear infinite; }
+@keyframes turn { to { transform: rotate(270deg); } }
+.ring strong { position: absolute; inset: 0; display: grid; place-items: center; font-size: 46px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ring strong svg { width: 40%; height: auto; transform: none; animation: none; }
+.stage h2 { font-size: 25px; }
+.stage .text { max-width: 34em; overflow-wrap: anywhere; }
+.notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 36em; font-size: 15px; user-select: text; }
+.picker { align-items: stretch; text-align: left; gap: 14px; padding: 20px 24px; justify-content: flex-start; }
+.picker header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+/* the bar */
+nav { position: absolute; inset: auto 0 0; height: var(--bar); }
+nav > svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 -5px 14px rgba(3,12,36,.5)); }
+.round { position: absolute; top: 22px; width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 1px; font-size: 16px; font-weight: 800; background: radial-gradient(circle at 50% 22%, #4f93dc, #1c4e94 62%, #143c77); border: 4px solid #6db4f2; box-shadow: 0 5px 16px rgba(2,9,26,.55), inset 0 2px 0 rgba(255,255,255,.35); transition: transform .15s, box-shadow .15s, opacity .2s; }
+.round svg { width: 30px; height: 30px; }
+.round.left { left: 46px; } .round.right { right: 46px; }
+.round:hover:not(:disabled) { transform: scale(1.06); box-shadow: 0 0 26px rgba(62,198,255,.75), inset 0 2px 0 rgba(255,255,255,.35); border-color: #b5eaff; }
+.round:disabled { opacity: .42; cursor: default; }
+.round.right:not(:disabled) { background: radial-gradient(circle at 50% 22%, #8fe4ff, #22a8ea 60%, #1590d2); border-color: #c4efff; color: #04203f; }
+.middle { position: absolute; left: 210px; right: 210px; top: 52px; text-align: center; }
+.middle strong { display: block; font-size: 29px; font-weight: 700; line-height: 1.15; }
+.middle p { font-size: 15px; min-height: 21px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dots { display: flex; justify-content: center; gap: 9px; margin-top: 8px; }
+.dots i { width: 9px; height: 9px; border-radius: 9px; background: rgba(140,190,245,.35); transition: .25s; }
+.dots i.on { width: 26px; background: var(--glow); }
+.start { position: absolute; inset: 40px 0 0; display: flex; justify-content: center; align-items: center; gap: 30px; }
+.start .pill { width: 250px; padding: 16px; font-size: 22px; }
+
+/* choosing a folder, and questions */
+dialog { color: inherit; padding: 24px 26px; width: min(680px, 90vw); border-radius: 26px; border: 2px solid rgba(122,184,246,.6); background: linear-gradient(180deg, #174180, #0b2450); box-shadow: 0 24px 70px rgba(0,5,20,.7); }
+dialog::backdrop { background: rgba(3,11,30,.66); }
+dialog[open] { display: flex; flex-direction: column; gap: 14px; animation: rise .22s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+dialog .search { width: 100%; }
+dialog .rows { height: 320px; flex: none; margin: 0; background: rgba(4,16,42,.45); border-radius: 16px; padding: 8px; }
+#ask-list { margin: 0; padding-left: 20px; max-height: 34vh; overflow: auto; display: grid; gap: 6px; }
+#ask-list:empty { display: none; }
+dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
+.row > svg { width: 23px; flex: none; color: var(--glow); }
+
+@media (max-width: 1060px) { .box { padding: 15px 18px; } .side { gap: 13px; } .search { width: 150px; } .picker h2 { font-size: 20px; white-space: nowrap; } }
+@media (max-height: 720px) { #studio-text { display: none; } .side .path { display: block; white-space: nowrap; text-overflow: ellipsis; padding: 8px 13px; } .side .box > header { margin-bottom: 9px; }
+  :root { --bar: 136px; } .screen { padding-top: 22px; } .round { width: 98px; height: 98px; } .middle { top: 46px; } .middle strong { font-size: 25px; } }
+@media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="i-check" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l6 6L20 6"/></g>
+    <g id="i-plus" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M12 3v18M3 12h18"/></g>
+    <g id="i-left" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5l-7 7 7 7"/></g>
+    <g id="i-right" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5l7 7-7 7"/></g>
+    <g id="i-close" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></g>
+    <g id="i-folder" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></g>
+    <g id="i-kkbp" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M29 11L49 21v23L29 55 9 44V21zM9 21l20 11 20-11M29 32v23"/><path d="M53 5v14M46 12h14"/></g>
+    <g id="i-poses" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="31" cy="11" r="6"/><path d="M31 21l-1 16M31 24l10-3 5-12M31 24l-11 5 6 9M30 37l10 9-3 13M30 37l-8 22"/></g>
+    <g id="i-animations" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="41" cy="11" r="6"/><path d="M37 21l-6 16M36 24l8 9 10-4M36 23l-13 2-5 9M31 37l12 6-2 15M31 37l-7 11H12"/><path d="M4 18h9M2 27h7M4 57h8" opacity=".55"/></g>
+    <g id="i-loops" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 30a21 21 0 0137-12l5 6M53 34a21 21 0 01-37 12l-5-6"/><path d="M53 12v12H41M11 52V40h12"/></g>
+    <g id="i-mcp" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="11" width="50" height="42" rx="9"/><path d="M18 25l9 7-9 7M33 40h13"/></g>
+    <g id="i-kkbridge" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 45h54M19 13v41M45 13v41M5 34Q15 31 19 15Q32 47 45 15Q49 31 59 34M32 34v11"/></g>
+    <g id="i-sliders" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h25M46 15h11M7 32h7M28 32h29M7 49h21M42 49h15"/><circle cx="39" cy="15" r="6.5"/><circle cx="21" cy="32" r="6.5"/><circle cx="35" cy="49" r="6.5"/></g>
+    <g id="i-mocap" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V7h10M48 7h10v10M58 47v10H48M16 57H6V47"/><circle cx="32" cy="17" r="5"/><path d="M32 26v13M20 31l12-4 12 4M32 39l-7 13M32 39l7 13"/></g>
+    <g id="i-flat" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7h29l11 11v39H12zM41 7v11h11M25 28v5M39 28v5M23 42q9 8 18 0"/></g>
+    <g id="i-print" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 57h52M11 57V8h42v49M26 8v11l6 7 6-7V8M22 57V44h20v13M27 44v-7h10v7"/></g>
+    <g id="i-studio" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="21" r="10"/><path d="M6 56c0-12 7-18 18-18 5 0 9 1 12 4M44 8l9 7-9 7M53 15H41M51 36l-9 8 9 8M42 44h15"/></g>
+    <g id="i-game" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="18" width="52" height="30" rx="15"/><path d="M21 27v12M15 33h12"/><circle cx="41" cy="37" r="1.6"/><circle cx="48" cy="29" r="1.6"/></g>
+  </defs>
+</svg>
+
+<main>
+  <section class="screen" id="welcome">
+    <div class="cover" id="cover">
+      <svg viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><radialGradient id="light" cx=".78" cy=".3" r=".6"><stop offset="0" stop-color="#8bdcff" stop-opacity=".75"/><stop offset="1" stop-color="#8bdcff" stop-opacity="0"/></radialGradient></defs>
+        <rect width="1200" height="600" fill="url(#light)"/>
+        <g fill="none" stroke="#c9efff" stroke-opacity=".28" stroke-width="2"><circle cx="930" cy="235" r="120"/><circle cx="930" cy="235" r="190"/><circle cx="930" cy="235" r="270"/><circle cx="930" cy="235" r="360"/></g>
+        <path class="wave" d="M-120 455C120 370 300 520 560 452S980 350 1320 440V700H-120z" fill="#3fb4f2" opacity=".3"/>
+        <path class="wave b" d="M-120 510C150 440 380 560 640 500S1060 420 1320 505V700H-120z" fill="#0c2f6a" opacity=".75"/>
+      </svg>
+      <div class="brand">
+        <div class="logo">KKBP<i><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg></i></div>
+        <p>Your Koikatsu characters, poses and animations, ready in Blender.</p>
+      </div>
+      <span class="version" id="version"></span>
+    </div>
+  </section>
+
+  <section class="screen" id="folders">
+    <article class="panel place">
+      <header><svg viewBox="0 0 64 64"><use href="#i-game"/></svg><h2>Koikatsu</h2></header>
+      <p class="state" id="game-state"></p>
+      <p class="path" id="game-path"></p>
+      <footer><button class="pill" id="game-change">Choose folder</button></footer>
+    </article>
+    <article class="panel place">
+      <header><svg viewBox="0 0 64 64"><use href="#i-kkbp"/></svg><h2>Blender</h2></header>
+      <p class="state" id="blender-state"></p>
+      <p class="path" id="blender-path"></p>
+      <footer id="blender-choices"></footer>
+    </article>
+  </section>
+
+  <section class="screen" id="parts">
+    <div class="channels" id="channels"></div>
+    <p class="about" id="about"></p>
+  </section>
+
+  <section class="screen" id="character">
+    <article class="panel box">
+      <header><h2>Character for the pictures</h2><input class="search" id="card-search" placeholder="Search" aria-label="Search a character"></header>
+      <div class="cards scroll" id="cards"></div>
+    </article>
+    <div class="side">
+      <article class="panel box" id="pose-box" style="flex:1">
+        <header><h2>Pose folders</h2><div class="both"><button class="pill slim" id="poses-all">All</button><button class="pill slim" id="poses-none">None</button></div></header>
+        <div class="rows scroll" id="pose-rows"></div>
+      </article>
+      <article class="panel box">
+        <header style="margin-bottom:8px"><h2>Asset library</h2><button class="pill slim" id="library-change">Change</button></header>
+        <p class="path" id="library-path" style="margin-top:0"></p>
+      </article>
+      <article class="panel box" id="studio-box">
+        <header style="margin-bottom:10px"><h2>CharaStudio</h2></header>
+        <div class="both" id="studio-choices"></div>
+        <p class="soft small" id="studio-text" style="margin-top:9px"></p>
+      </article>
+    </div>
+  </section>
+
+  <section class="screen" id="install">
+    <article class="panel steps" id="steps"></article>
+    <article class="panel stage" id="stage">
+      <div class="ring" id="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle class="fill" id="fill" cx="60" cy="60" r="52"/></svg><strong id="percent"></strong></div>
+      <h2 id="stage-title"></h2>
+      <p class="text soft" id="stage-text" role="status"></p>
+      <ul class="notes" id="notes"></ul>
+    </article>
+    <article class="panel stage picker" id="picker" hidden>
+      <header><h2>Animations in your game</h2><input class="search" id="group-search" placeholder="Search" aria-label="Search animations"></header>
+      <div class="rows scroll" id="group-rows"></div>
+      <header><p class="soft small" id="group-count"></p><div class="both"><button class="pill slim" id="groups-all">All</button><button class="pill slim" id="groups-none">None</button></div></header>
+    </article>
+  </section>
+</main>
+
+<nav>
+  <svg viewBox="0 0 1200 152" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4a8c"/><stop offset="1" stop-color="#0b2450"/></linearGradient></defs>
+    <path d="M-5 10H178C248 10 236 40 306 40H894C964 40 952 10 1022 10H1205V160H-5z" fill="url(#bar)" stroke="#3ec6ff" stroke-width="3.5" vector-effect="non-scaling-stroke"/>
+  </svg>
+  <div class="start" id="start"><button class="pill" id="quit">Quit</button><button class="pill on" id="go">Start</button></div>
+  <button class="round left" id="back"><svg viewBox="0 0 24 24"><use href="#i-left"/></svg><span></span></button>
+  <div class="middle" id="middle"><strong id="title"></strong><p class="soft" id="hint" role="status"></p><div class="dots" id="dots"></div></div>
+  <button class="round right" id="next"><svg viewBox="0 0 24 24"><use href="#i-right"/></svg><span></span></button>
+</nav>
+
+<dialog id="chooser">
+  <h2 id="chooser-title"></h2>
+  <input class="search" id="chooser-path" spellcheck="false" aria-label="Folder">
+  <div class="rows scroll" id="chooser-rows"></div>
+  <footer><div class="both" id="chooser-roots" style="margin-right:auto"></div><button class="pill" id="chooser-cancel">Cancel</button><button class="pill on" id="chooser-ok">Choose this folder</button></footer>
+</dialog>
+<dialog id="ask" style="width:min(470px,90vw)">
+  <h2 id="ask-title"></h2><p class="soft" id="ask-text"></p><ul id="ask-list" class="soft"></ul>
+  <footer><button class="pill" id="ask-no"></button><button class="pill on" id="ask-yes"></button></footer>
+</dialog>
+
+<script>
+"use strict";
+const KEY = "__KEY__";
+const $ = id => document.getElementById(id);
+const TILES = [
+  { id: "kkbp", name: "KKBP Plus", about: "Brings your characters to Blender with their materials, faces, physics and sliders." },
+  { id: "kkbridge", name: "KKBridge", about: "Whole CharaStudio scenes in Blender: characters, movement, scenery, lights and camera. Brings KKBP Plus too." },
+  { id: "poses", name: "Poses", about: "The poses saved in your CharaStudio, as assets in Blender with a picture of each one." },
+  { id: "animations", name: "Animations", about: "The animations of your own game, as assets in Blender. You choose which ones later." },
+  { id: "loops", name: "Loops", needs: "animations", about: "Animations that repeat are marked, so they go on without a jump. Needs Animations." },
+  { id: "sliders", name: "KK Sliders", about: "Koikatsu's face and body sliders for characters of other games, and a way to fix by hand a part that breaks." },
+  { id: "mocap", name: "KK Mocap", about: "Drop a .bvh recording on a KKBP character and they move like it. Brings KKBP Plus too." },
+  { id: "flat", name: "Flat 2D", about: "Takes the perspective off a character's head, so it looks drawn." },
+  { id: "print", name: "KK Print", about: "Turns a character into closed STL files, whole or in pieces, for a 3D printer." },
+  { id: "studio", name: "Studio Tools", about: "Two helpers for CharaStudio: change only the hair, face, body or clothes of a character, and saved faces that keep every detail." },
+  { id: "mcp", name: "MCP", about: "For advanced users: lets an AI assistant control CharaStudio. Leave it off if you do not know what it is." },
+];
+const LIBRARY = ["poses", "animations", "loops"];     // made from the user's game, not downloaded
+const FIRST = ["kkbp", ...LIBRARY];                   // ticked from the beginning
+let PARTS = TILES;
+const S = { step: "welcome", start: null, game: "", gameInfo: null, blender: "", blenders: [], ticked: new Set(), cards: [], cardsOf: "", card: "",
+            poses: new Set(), library: "", studio: "", work: null, groups: null, groupTicks: new Set(), found: null, touched: false };
+
+async function post(path, data = {}) {
+  let answer;
+  try {
+    answer = await (await fetch("/" + path, { method: "POST", headers: { "X-Key": KEY }, body: JSON.stringify(data) })).json();
+  } catch { throw new Error("The launcher stopped. Open it again"); }
+  if (answer && answer.error && path !== "state") throw new Error(answer.error);
+  return answer;
+}
+function el(tag, className = "", text = "") {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text) e.textContent = text;
+  return e;
+}
+function icon(name, box = 24, className = "") {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  svg.setAttribute("viewBox", `0 0 ${box} ${box}`);
+  if (className) svg.setAttribute("class", className);
+  use.setAttribute("href", "#i-" + name);
+  svg.append(use);
+  return svg;
+}
+function tick() { const t = el("span", "tick"); t.append(icon("check")); return t; }
+const megabytes = bytes => bytes < 1e5 ? "under 0.1 MB" : (bytes / 1e6).toFixed(1) + " MB";
+const many = (n, word) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
+
+/* ---------------------------------------------------------------- updates */
+const old = () => S.start.downloads.filter(d => S.found?.parts?.[d.id] === "old");
+const resting = () => ["welcome", "folders", "parts"].includes(S.step) && !$("ask").open && !$("chooser").open;
+function offerLauncher() {
+  ask("There is a new launcher", `Version ${S.start.launcher}. It opens again by itself in a moment.`, "Not now", "Update", async () => {
+    $("version").textContent = "Updating the launcher";
+    try { await post("renew"); } catch (error) { ask("The launcher was not updated", error.message, "Close", "Try again", offerLauncher); }
+  });
+}
+function offerUpdate() {    // once, when what is installed has been looked at
+  if (S.offered || S.start.launcher || !old().length || !resting()) return;
+  S.offered = true;
+  const names = old().map(d => `${d.name} ${d.version}`);
+  ask("Update " + S.start.version + " is ready", `New versions of ${names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0]}. Your characters, scenes and library stay as they are.`,
+      "Not now", "Update", () => install(true), S.start.news);
+}
+
+/* ---------------------------------------------------------------- steps */
+const wantsStudio = () => S.ticked.has("poses") || S.ticked.has("animations");
+const steps = () => ["welcome", "folders", "parts", ...(wantsStudio() ? ["character"] : []), "install"];
+const TITLES = { folders: "Where is everything?", parts: "What to install", character: "Your library" };
+
+function blocked() {
+  if (S.step === "folders") {
+    if (!S.gameInfo?.ok) return "Choose the folder of your Koikatsu";
+    if (!S.blenders.some(b => b.path === S.blender && b.ok)) return "Choose your Blender";
+  }
+  if (S.step === "parts") {
+    if (!S.ticked.size) return "Tick at least one";
+    if (wantsStudio() && S.gameInfo.missing.length) return `Poses and animations need ${S.gameInfo.missing.join(" and ")} in your Koikatsu`;
+  }
+  if (S.step === "character") {
+    if (!S.card) return "Choose a character";
+    if (S.ticked.has("poses") && !S.poses.size) return "Tick a pose folder";
+  }
+  return "";
+}
+function hint() {
+  if (S.step === "folders") return "Everything found";
+  if (S.step === "parts") {
+    if (S.found?.error) return "What you already have could not be read";
+    if (!S.found?.ready) return `Looking at what you already have ${S.found?.progress ?? ""}`;
+    return download() ? "Download: " + megabytes(download()) : "Nothing to download";
+  }
+  if (S.step === "character") return `${S.cards.find(c => c.path === S.card)?.name ?? "This character"} will be in the picture of each asset`;
+  return "";
+}
+const there = id => ["same", "linked"].includes(S.found?.parts?.[id]);
+const download = () => S.start.downloads.filter(d => d.for.some(f => S.ticked.has(f)) && (S.ticked.has(d.for[0]) || !there(d.id))).reduce((sum, d) => sum + d.size, 0);
+
+/* What Blender and Koikatsu already have. It is looked at in the background, from the moment both are known. */
+let looking = 0;
+async function look() {
+  const mine = ++looking;
+  S.found = null;
+  if (!S.gameInfo?.ok || !S.blenders.some(b => b.path === S.blender && b.ok)) return;
+  while (mine === looking && !S.found?.ready) {
+    let found;
+    try { found = await (await fetch("/found", { method: "POST", headers: { "X-Key": KEY }, body: JSON.stringify({ game: S.game, blender: S.blender, library: S.library }) })).json(); }
+    catch { return; }
+    if (mine !== looking) return;
+    S.found = found;
+    if (!found.ready) await new Promise(r => setTimeout(r, 700));
+    if (S.step === "parts") refresh();
+  }
+  if (S.found?.parts && mine === looking) {
+    for (const p of S.gameInfo.poses) p.missing = S.found.poses[p.key] ?? p.count;
+    S.poses = new Set(S.gameInfo.poses.filter(p => p.missing).map(p => p.key));
+    if (!S.touched) S.ticked = new Set(PARTS.map(p => p.id).filter(id => FIRST.includes(id) ? lacks(id) : id !== "mcp" && outdated(id)));
+    if (!lacks("poses")) S.ticked.delete("poses");
+    drawPoses();
+    drawParts();
+    refresh();
+    offerUpdate();
+  }
+}
+function lacks(id) {      // whether there is something to do for a box
+  if (!S.found?.parts) return true;
+  if (id === "poses") return S.gameInfo.poses.some(p => p.missing);
+  if (id === "animations" || id === "loops") return S.found.animations?.missing !== 0;
+  return S.start.downloads.some(d => d.for[0] === id && !there(d.id));
+}
+function outdated(id) {   // it is all there, and some of it is from another version
+  const states = S.start.downloads.filter(d => d.for[0] === id).map(d => S.found.parts[d.id]);
+  return states.every(Boolean) && states.includes("old");
+}
+function status(id) {     // [what the box says, whether it is all there]
+  const size = megabytes(S.start.downloads.filter(d => d.for[0] === id).reduce((sum, d) => sum + d.size, 0)), number = n => n.toLocaleString("en");
+  const some = (count, missing) => !missing ? [`All ${number(count)} in Blender`, true] : missing === count ? [`${number(count)} in your game`] : [`${number(missing)} new, ${number(count - missing)} in Blender`];
+  if (id === "loops") return ["With Animations"];
+  if (id === "poses") {
+    const poses = S.gameInfo?.poses ?? [], count = poses.reduce((sum, p) => sum + p.count, 0);
+    return S.found?.parts && count ? some(count, poses.reduce((sum, p) => sum + p.missing, 0)) : ["From your game"];
+  }
+  if (id === "animations") {
+    const list = S.found?.animations, had = S.found?.in_blender?.animations;
+    return list ? some(list.count, list.missing) : had ? [`${number(had)} in Blender`] : ["From your game"];
+  }
+  if (!lacks(id)) return [S.ticked.has(id) ? "Installed · install again" : "Installed", true];
+  return [S.found?.parts && S.start.downloads.some(d => d.for[0] === id && S.found.parts[d.id]) ? "Update · " + size : size];
+}
+
+function show(step) {
+  S.step = step;
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === step));
+  if (step === "character") loadCards();
+  else pictures(false);
+  refresh();
+}
+function button(id, text, enabled, visible = true) {
+  $(id).hidden = !visible;
+  $(id).disabled = !enabled;
+  $(id).querySelector("span").textContent = text;
+  $(id).querySelector("use").setAttribute("href", "#i-" + ({ Stop: "close", Finish: "check", Back: "left" }[text] ?? "right"));
+}
+function refresh() {
+  const all = steps(), at = all.indexOf(S.step), welcome = S.step === "welcome";
+  $("start").hidden = !welcome;
+  $("middle").hidden = welcome;
+  $("dots").replaceChildren(...all.slice(1).map(s => el("i", s === S.step ? "on" : "")));
+  if (S.step === "install") return refreshWork();
+  const reason = welcome ? "" : blocked();
+  button("back", "Back", true, !welcome);
+  button("next", all[at + 1] === "install" ? "Install" : "Next", !reason, !welcome);
+  $("title").textContent = TITLES[S.step] ?? "";
+  $("hint").textContent = welcome ? "" : reason || hint();
+  $("hint").style.color = reason ? "var(--warn)" : "";
+}
+$("go").onclick = () => S.start ? show("folders") : begin();
+$("quit").onclick = () => post("quit").catch(() => {});
+$("back").onclick = () => {
+  if (S.step === "install" && working()) return ask("Stop the installation?", "What is already installed stays.", "Keep installing", "Stop", () => post("cancel"));
+  const all = steps();
+  show(all[all.indexOf(S.step) - 1]);
+};
+$("next").onclick = () => {
+  if (S.step === "install") {
+    if (S.groups) return sendGroups();
+    return S.work?.finished ? post("quit").catch(() => {}) : install();
+  }
+  const all = steps(), next = all[all.indexOf(S.step) + 1];
+  next === "install" ? install(false) : show(next);
+};
+
+/* ---------------------------------------------------------------- folders */
+function state(id, kind, text) { $(id).className = "state " + kind; $(id).textContent = text; }
+
+async function setGame(path) {
+  S.game = path;
+  S.gameInfo = path ? await post("game", { path }) : null;
+  const info = S.gameInfo, box = $("game-path");
+  box.hidden = !path;
+  box.textContent = path;
+  if (!info) state("game-state", "", "Not found yet. Choose the folder that has CharaStudio.exe");
+  else if (!info.ok) state("game-state", "bad", info.text);
+  else if (info.missing.length) state("game-state", "warn", `Found, without ${info.missing.join(" and ")}: poses and animations need it`);
+  else state("game-state", "good", "Found, with everything it needs");
+  $("game-change").textContent = path ? "Change folder" : "Choose folder";
+  if (info?.ok) {
+    for (const p of info.poses) p.missing = p.count;
+    S.poses = new Set(info.poses.map(p => p.key));
+    S.studio = info.studio_command || S.start.studio_command;
+    drawPoses();
+    drawStudio();
+  }
+  look();
+  refresh();
+}
+function setBlender(path) {
+  S.blender = path;
+  const now = S.blenders.find(b => b.path === path);
+  if (!now) state("blender-state", "", "Not found yet. Choose the folder where Blender is");
+  else state("blender-state", now.ok ? "good" : "bad", now.text);
+  $("blender-path").hidden = !path;
+  $("blender-path").textContent = path;
+  const good = S.blenders.filter(b => b.ok), other = el("button", "pill", good.length ? "Another one" : "Choose folder");
+  other.onclick = () => choose("Folder of Blender", S.blender.replace(/[\\/][^\\/]*$/, ""), async folder => {
+    const found = await post("blender", { path: folder });
+    S.blenders = S.blenders.filter(b => b.ok && b.path !== found.path).concat(found);
+    setBlender(found.path);
+  });
+  look();
+  $("blender-choices").replaceChildren(...(good.length > 1 ? good.map(b => {
+    const pill = el("button", "pill" + (b.path === path ? " on" : ""), b.version.replace("Blender ", ""));
+    pill.title = b.path;
+    pill.onclick = () => setBlender(b.path);
+    return pill;
+  }) : []), other);
+  refresh();
+}
+$("game-change").onclick = () => choose("Folder of Koikatsu", S.game, setGame);
+
+/* a folder, chosen inside the window */
+let chosen = null, chooserPath = "";
+async function openFolder(path) {
+  const at = await post("folder", { path });
+  chooserPath = $("chooser-path").value = at.path;
+  const up = at.parent !== at.path ? [["..", at.parent]] : [], slash = S.start.windows ? "\\" : "/";
+  $("chooser-rows").replaceChildren(...up.concat(at.folders.map(f => [f, at.path.replace(/[\\/]$/, "") + slash + f])).map(([name, to]) => {
+    const row = el("button", "row");
+    row.append(icon(name === ".." ? "left" : "folder"), el("span", "name", name === ".." ? "Up" : name));
+    row.onclick = () => openFolder(to);
+    return row;
+  }));
+  $("chooser-rows").scrollTop = 0;
+  $("chooser-roots").replaceChildren(...at.roots.map(root => {
+    const pill = el("button", "pill slim", S.start.windows ? root.slice(0, 2) : root === "/" ? "Computer" : "Home");
+    pill.onclick = () => openFolder(root);
+    return pill;
+  }));
+}
+function choose(title, path, then) {
+  chosen = then;
+  $("chooser-title").textContent = title;
+  $("chooser").showModal();
+  openFolder(path);
+}
+$("chooser-path").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); openFolder(e.target.value); } };
+$("chooser-cancel").onclick = () => $("chooser").close();
+$("chooser-ok").onclick = () => {
+  const typed = $("chooser-path").value.trim();
+  $("chooser").close();
+  chosen(typed || chooserPath);
+};
+
+/* ---------------------------------------------------------------- parts */
+function drawParts() {
+  const tiles = PARTS.map(part => {
+    const tile = el("button", "channel");
+    tile.append(tick(), icon(part.id, 64, "art"), el("b", "", part.name), el("small"));
+    tile.onclick = () => {
+      if (tile.getAttribute("aria-disabled") === "true") return;
+      S.touched = true;
+      S.ticked.has(part.id) ? S.ticked.delete(part.id) : S.ticked.add(part.id);
+      for (const p of PARTS) if (p.needs && !S.ticked.has(p.needs)) S.ticked.delete(p.id);
+      paintParts();
+      refresh();
+    };
+    tile.onmouseenter = tile.onfocus = () => { $("about").textContent = about(part); };
+    return tile;
+  });
+  const lots = tiles.length > 6, empty = Array.from({ length: Math.max(0, (lots ? 12 : 6) - tiles.length) }, () => el("div", "channel empty"));
+  empty.forEach(e => e.append(icon("plus")));
+  $("channels").classList.toggle("many", lots);
+  $("channels").replaceChildren(...tiles, ...empty);
+  $("about").textContent = PARTS[0].about;
+  paintParts();
+}
+function paintParts() {
+  PARTS.forEach((part, i) => {
+    const tile = $("channels").children[i], [text, all] = status(part.id);
+    tile.setAttribute("aria-pressed", S.ticked.has(part.id));
+    tile.setAttribute("aria-disabled", (!!part.needs && !S.ticked.has(part.needs)) || (part.id === "poses" && !lacks("poses")));
+    tile.querySelector("small").textContent = text;
+    tile.querySelector("small").className = all && !S.ticked.has(part.id) ? "good" : "";
+  });
+}
+function about(part) {
+  if (part.id === "poses" && !lacks("poses")) return "Every pose of your CharaStudio is already in Blender. To make one again, delete it from the library first.";
+  if (part.id === "animations" && S.found?.animations) return "Only the ones Blender does not have are made. The count is from the last time: tick it if you have added mods since then.";
+  return part.about;
+}
+
+/* ---------------------------------------------------------------- character, poses and library */
+function pictures(on) {     // the ones that have not arrived must not make the next screen wait
+  for (const img of $("cards").querySelectorAll("img")) {
+    if (on) img.src ||= img.dataset.src;
+    else if (!img.complete || !img.naturalWidth) img.removeAttribute("src");
+  }
+}
+async function loadCards() {
+  $("pose-box").hidden = !S.ticked.has("poses");
+  $("studio-box").hidden = S.start.windows;
+  if (S.cardsOf === S.game) return pictures(true);
+  S.cardsOf = S.game;
+  $("cards").replaceChildren(el("p", "soft", "Looking for your characters"));
+  S.cards = await post("cards", { path: S.game });
+  if (!S.cards.some(c => c.path === S.card)) S.card = "";
+  $("cards").replaceChildren(...S.cards.map((card, i) => {
+    const b = el("button", "card"), img = el("img");
+    img.loading = "lazy";
+    img.alt = "";
+    img.dataset.src = `/card?i=${i}&k=${KEY}`;
+    b.append(img, el("span", "", card.name));
+    b.title = card.name;
+    b.setAttribute("aria-pressed", card.path === S.card);
+    b.onclick = () => {
+      S.card = card.path;
+      [...$("cards").children].forEach(o => o.setAttribute("aria-pressed", o === b));
+      refresh();
+    };
+    return b;
+  }));
+  if (S.step === "character") pictures(true);
+  if (!S.cards.length) $("cards").replaceChildren(el("p", "soft", "This Koikatsu has no character cards yet. Save one in the game and come back."));
+  refresh();
+}
+$("card-search").oninput = e => {
+  const text = e.target.value.toLowerCase();
+  S.cards.forEach((c, i) => { $("cards").children[i].hidden = !c.name.toLowerCase().includes(text); });
+};
+function rows(box, list, ticks, changed) {
+  box.replaceChildren(...list.map(item => {
+    const row = el("button", "row");
+    const count = item.count.toLocaleString("en"), missing = item.missing.toLocaleString("en");
+    row.append(tick(), el("span", "name", item.name), el("span", item.missing ? "soft small" : "good small",
+      !item.missing ? "in Blender" : item.missing === item.count ? count : `${missing} new of ${count}`));
+    row.disabled = !item.missing;
+    row.setAttribute("aria-pressed", ticks.has(item.key));
+    row.onclick = () => {
+      ticks.has(item.key) ? ticks.delete(item.key) : ticks.add(item.key);
+      row.setAttribute("aria-pressed", ticks.has(item.key));
+      changed();
+    };
+    return row;
+  }));
+}
+const drawPoses = () => rows($("pose-rows"), S.gameInfo.poses, S.poses, refresh);
+$("poses-all").onclick = () => { S.poses = new Set(S.gameInfo.poses.filter(p => p.missing).map(p => p.key)); drawPoses(); refresh(); };
+$("poses-none").onclick = () => { S.poses = new Set(); drawPoses(); refresh(); };
+$("library-change").onclick = () => choose("Folder of the library", S.library, path => { S.library = $("library-path").textContent = $("library-path").title = path; look(); });
+
+function drawStudio() {
+  const found = S.gameInfo.studio_command, choices = found ? [[found, "Open it for me"], ["", "I will open it"]] : [["", "I will open it"]];
+  $("studio-choices").replaceChildren(...choices.map(([command, text]) => {
+    const pill = el("button", "pill slim" + (S.studio === command ? " on" : ""), text);
+    pill.onclick = () => { S.studio = command; drawStudio(); };
+    return pill;
+  }));
+  $("studio-text").textContent = S.studio ? "With Lutris, where your game was found." : "The launcher waits until you open CharaStudio the way you always do.";
+}
+
+/* ---------------------------------------------------------------- the work */
+let timer = 0;
+const working = () => !!S.work?.steps && !S.work.finished && !S.work.error;
+
+async function install(update = S.updating) {
+  S.updating = update === true;
+  S.work = { steps: [], error: "", finished: false, notes: [] };
+  S.groups = null;
+  S.groupTicks = new Set();
+  show("install");
+  try {
+    await post("install", { game: S.game, blender: S.blender, parts: S.updating ? [] : [...S.ticked], update: S.updating, card: S.card, poses: [...S.poses], library: S.library, studio_command: S.studio });
+  } catch (error) {
+    S.work.error = error.message;
+    refreshWork();
+  }
+  follow();
+}
+function follow() {
+  clearTimeout(timer);
+  if (!working()) return;
+  timer = setTimeout(async () => {
+    try { S.work = await post("state"); } catch (error) { S.work.error = error.message; }
+    refreshWork();
+    follow();
+  }, 500);
+}
+function whereItIs() {
+  if (S.updating) return "Open Blender or CharaStudio again to use the new versions.";
+  if (S.ticked.has("kkbp") || wantsStudio()) return "Open Blender and press N in the 3D view: KKBP is one of the tabs.";
+  if (S.start.downloads.some(d => d.where === "blender" && S.ticked.has(d.for[0]))) return "Open Blender and press N in the 3D view: each one has its own tab.";
+  return "Open CharaStudio to use it.";
+}
+function refreshWork() {
+  const work = S.work ?? { steps: [], notes: [] }, now = work.steps.find(s => s.state !== "done" && s.state !== "waiting");
+  $("steps").replaceChildren(...work.steps.map(s => {
+    const row = el("div", "step " + ({ working: "now", choose: "now", done: "done", failed: "failed" }[s.state] ?? "")), dot = el("span", "dot");
+    dot.append(icon("check"));
+    row.append(dot, el("span", "", s.name));
+    return row;
+  }));
+  if (work.groups && !S.groups) { S.groups = [...work.groups].sort((a, b) => !a.missing - !b.missing); drawGroups(); }
+  if (!work.groups && S.groups && !S.sending) S.groups = null;
+  $("picker").hidden = !S.groups;
+  $("stage").hidden = !!S.groups;
+  const share = work.finished ? 1 : now?.total ? now.done / now.total : 0, busy = working() && !now?.total;
+  $("ring").classList.toggle("busy", busy);
+  $("fill").style.strokeDashoffset = 327 * (1 - (busy ? .22 : share));
+  $("fill").style.stroke = work.error ? "var(--bad)" : "";
+  if (work.finished) $("percent").firstElementChild || $("percent").replaceChildren(icon("check"));
+  else $("percent").textContent = work.error ? "!" : now?.total ? Math.floor(share * 100) + "%" : "";
+  $("stage-title").textContent = work.finished ? "Everything is ready" : work.error ? (work.error === "Cancelled" ? "Stopped" : "It could not finish") : now?.name ?? "Starting";
+  $("stage-text").textContent = work.error ? (work.error === "Cancelled" ? "What was already installed stays." : work.error) : work.finished ? whereItIs() : now?.text ?? "";
+  $("notes").replaceChildren(...(work.finished ? work.notes : []).map(n => { const li = el("li", "state good"); li.textContent = n; return li; }));
+  if (S.step !== "install") return;
+  $("title").textContent = S.groups ? "Choose the animations" : work.finished ? "Done" : work.error ? "Stopped" : "Installing";
+  $("hint").style.color = "";
+  $("hint").textContent = S.groups ? `${S.groups.reduce((sum, g) => sum + g.count - g.missing, 0).toLocaleString("en")} are already in Blender` : working() ? "You can use the computer meanwhile" : "";
+  button("back", working() ? "Stop" : "Back", true, !work.finished);
+  if (S.groups) button("next", "Continue", S.groupTicks.size > 0);
+  else button("next", work.finished ? "Finish" : "Try again", true, !working());
+}
+function countGroups() {
+  const total = S.groups.filter(g => S.groupTicks.has(g.key)).reduce((sum, g) => sum + g.missing, 0), minutes = Math.ceil(total * .16 / 60) + 1;
+  $("group-count").textContent = total ? `${many(total, "new animation")} · around ${minutes < 90 ? many(minutes, "minute") : many(Math.round(minutes / 60), "hour")}` : "Nothing ticked yet";
+  $("next").disabled = !total;
+}
+function drawGroups() {
+  rows($("group-rows"), S.groups, S.groupTicks, countGroups);
+  filterGroups();
+  countGroups();
+}
+function filterGroups() {
+  const text = $("group-search").value.toLowerCase();
+  $("groups-all").textContent = text ? "All shown" : "All";
+  S.groups.forEach((g, i) => { $("group-rows").children[i].hidden = !g.name.toLowerCase().includes(text); });
+}
+$("group-search").oninput = filterGroups;
+$("groups-all").onclick = () => { S.groups.forEach((g, i) => $("group-rows").children[i].hidden || !g.missing || S.groupTicks.add(g.key)); drawGroups(); };
+$("groups-none").onclick = () => { S.groupTicks.clear(); drawGroups(); };
+async function sendGroups() {
+  await post("groups", { groups: [...S.groupTicks] });
+  $("next").disabled = true;
+}
+
+/* ---------------------------------------------------------------- questions, and the beginning */
+function ask(title, text, no, yes, then, list = []) {
+  $("ask-title").textContent = title;
+  $("ask-text").textContent = text;
+  $("ask-list").replaceChildren(...list.map(line => el("li", "", line)));
+  $("ask-no").textContent = no;
+  $("ask-yes").textContent = yes;
+  $("ask-yes").onclick = () => { $("ask").close(); then(); };
+  $("ask").open || $("ask").showModal();
+}
+$("ask-no").onclick = () => $("ask").close();
+function askToClose() {     // the window asks for it when it is closed in the middle of the work
+  ask("Close KKBP Plus?", "The installation has not finished.", "Keep installing", "Stop and close", async () => {
+    await post("cancel");
+    const wait = setInterval(() => { if (!working()) { clearInterval(wait); post("quit").catch(() => {}); } }, 300);
+  });
+}
+async function begin() {
+  try {
+    S.start = await post("start");
+  } catch (error) {
+    $("version").textContent = "";
+    return ask("The list of downloads did not arrive", error.message, "Close", "Try again", begin);
+  }
+  $("version").textContent = "Version " + S.start.version;
+  if (S.start.cover) {
+    const picture = el("img");
+    picture.src = "/cover.webp?k=" + KEY;
+    picture.alt = "";
+    $("cover").querySelector("svg").replaceWith(picture);
+  }
+  PARTS = TILES.filter(t => LIBRARY.includes(t.id) || S.start.downloads.some(d => d.for[0] === t.id));
+  S.ticked = new Set(FIRST);
+  S.library = $("library-path").textContent = $("library-path").title = S.start.library;
+  S.blenders = S.start.blenders;
+  drawParts();
+  setBlender(S.blenders[0]?.path ?? "");
+  await setGame(S.start.games[0] ?? "");
+  const work = await post("state");
+  if (work.steps && !work.finished && !work.error) { S.work = work; show("install"); follow(); }
+  else if (S.start.launcher) offerLauncher();
+}
+show("welcome");
+begin();
+</script>
+</body>
+</html>

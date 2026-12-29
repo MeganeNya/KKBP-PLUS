@@ -1,0 +1,801 @@
+"""Drop a picture of Koikatsu on the 3D view and choose what to bring.
+
+What the picture can be:
+  a character card (UserData/chara, or from anywhere)    the character, exported by CharaStudio if it is open
+  a picture of KKBP's gallery (Export_PMX/Previews)      that character
+  a picture of KKBridge's gallery (out/Previews), a preview.png, or a scene file of CharaStudio that was exported
+                                                         a menu: everything, one character, the scenery, the motion
+  any other picture                                      what Blender does with it
+
+A character that comes from a card lives only in the Blender file. Its textures are packed there, and the data that KKBP
+and KKBridge read later from the export goes in a text of the file (KEPT). The export and the .blend that KKBP makes are
+temporary, and are deleted when Blender closes unless the user saves them on the computer with the button.
+
+CharaStudio is asked through two files in BepInEx/plugins/KKBridge/blender; see KKBP.StudioMotion.Cards.cs.
+"""
+import base64
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import time
+import uuid
+import zlib
+from pathlib import Path
+
+import bpy
+
+from . import abrir_todo, character_kkbp, escena_kkbp, gallery, personaje_anime, personaje_pbr, toma_kkbp, toma_otro
+
+EXPORTS, MODEL = 'Export_PMX', 'model.pmx'
+CARDS = 'cards.json'                        # in Export_PMX: md5 of a card -> its export, of the ones saved on the computer
+KEPT = 'kkbridge_kept'                      # on the rig: text of this file with the data of its export
+TEMPORARY = 'kkbridge_temporary'            # on the rig: folder of its export, while it is temporary
+IMPORT_DIR = 'kkbp_import_dir'
+DEFAULT_SCENE = {'Camera', 'Cube', 'Light'}
+# seconds: for CharaStudio to answer, to finish, of an old temporary, and that the last message stays at the bottom
+ANSWER, LIMIT, LEFTOVER, SHOWN = 8.0, 600.0, 86400.0, 12.0
+
+
+# ---------------------------------------------------------------- what the picture is
+
+class Found:
+    """What a dropped picture leads to. Everything is optional."""
+
+    def __init__(self, title):
+        self.title = title
+        self.card = None            # a card that has to be exported
+        self.models = []            # (name, folder in Export_PMX)
+        self.missing = []           # names without a KKBP export
+        self.folder = self.take = self.export = None
+
+
+def game_of(path, context):
+    root = abrir_todo.game_root(Path(path))
+    if root is None:
+        roots = toma_otro.export_roots(context)
+        root = roots[0].parent if roots else None
+    return root
+
+
+def tail(path):
+    """What Koikatsu saved after the picture of a PNG."""
+    data = Path(path).read_bytes()
+    return data[len(gallery.only_picture(Path(path))):]
+
+
+def character_name(data):
+    """Name in the first character of a card, as KKBP writes it: last name and first name."""
+    found = []
+    for key in (b'\xa8lastname', b'\xa9firstname'):
+        at = data.find(key)
+        if at < 0:
+            return ''
+        at += len(key)
+        size = data[at]
+        if 0xa0 <= size <= 0xbf:
+            size, at = size - 0xa0, at + 1
+        elif size == 0xd9:
+            size, at = data[at + 1], at + 2
+        else:
+            return ''
+        found.append(data[at:at + size].decode('utf-8', 'replace'))
+    return ' '.join(found).strip()
+
+
+def is_card(data):
+    return b'KoiKatuChara' in data[:64]
+
+
+def same_name(root, name, limit=3):
+    """Newest exports of the characters with this name."""
+    wanted, found = escena_kkbp.norm(name), []
+    with os.scandir(root / EXPORTS) as entries:
+        for entry in entries:
+            if escena_kkbp.norm(re.sub(r'^(\d+_)?(Studio_)?', '', entry.name)) == wanted and entry.is_dir():
+                found.append(Path(entry.path))
+    found = [folder for folder in sorted(found, key=lambda path: path.name, reverse=True) if folder.name not in Temporary.now]
+    return [folder for folder in found if (folder / MODEL).is_file()][:limit]
+
+
+def export_day(folder):
+    date = re.match(r'(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)', folder.name)
+    return '{}-{}-{} {}:{}'.format(*date.groups()) if date else folder.name
+
+
+def previews():
+    """KKBP's gallery module, if KKBP is on."""
+    return next((module for name, module in list(sys.modules.items())
+                 if name.endswith('kkbp.extras.export_previews') and hasattr(module, 'export_of')), None)
+
+
+def of_export(folder, take=None):
+    """What a folder of KKBridge's out has."""
+    found = Found('')
+    found.folder, found.take = folder, take
+    if take:
+        name = escena_kkbp.take_name(folder / take)[1]
+        model = abrir_todo.newest_export(abrir_todo.game_root(folder), name)
+        found.title = name
+        found.models, found.missing = ([(name, model)], []) if model else ([], [name])
+        return found
+    scene = folder.parent.name if folder.name == gallery.FRAME else folder.name
+    export = found.export = gallery.Export(folder, scene, {entry.name: entry for entry in os.scandir(folder)})
+    found.title = gallery.label(export, export.names)
+    for character in abrir_todo.read_plan(folder)[0]:
+        if character.export is None:
+            found.missing.append(character.label)
+        elif character.export not in [model for _name, model in found.models]:
+            found.models.append((character.label, character.export))
+    return found
+
+
+def identify(path, context):
+    """Found of a picture, None if it is not from Koikatsu, or ValueError with what to tell the user."""
+    path = Path(path)
+    if path.suffix.lower() != '.png':
+        return None
+    chosen = gallery.choice(path)
+    if chosen is not None:
+        if not (chosen[0] / chosen[1] if chosen[1] else chosen[0]).exists():
+            raise ValueError('That export was deleted.')
+        return of_export(*chosen)
+    kkbp = previews()
+    model = kkbp.export_of(path) if kkbp else None
+    root = game_of(path, context)
+    if model is None and root and (root / EXPORTS) in path.parents:         # a texture or preview.png of an export
+        inside = root / EXPORTS / path.relative_to(root / EXPORTS).parts[0]
+        model = inside if (inside / MODEL).is_file() else None
+    if model is not None:
+        name = re.sub(r'^(\d+_)?(Studio_)?', '', model.name).strip()
+        found = Found(name)
+        found.models = [(name, model)]
+        return found
+    out = toma_otro.takes_folder(context)
+    if out and Path(out) in path.parents and path.parent != Path(out):      # a preview.png of KKBridge
+        parts = path.relative_to(out).parts
+        frame = len(parts) > 2 and parts[1] == gallery.FRAME
+        return of_export(Path(out).joinpath(*parts[:2 if frame else 1]))
+    try:
+        data = tail(path)
+    except (OSError, ValueError):
+        return None                 # Blender will say what is wrong with it
+    if is_card(data):
+        found = Found(character_name(data) or path.stem)
+        found.card = path
+        return found
+    if out and (Path(out) / path.stem).is_dir():                            # CharaStudio names the export as the scene
+        return of_export(Path(out) / path.stem)
+    if b'KoiKatuChara' in data:
+        raise ValueError('That scene has not been exported yet. Open it in CharaStudio and press EXPORT ALL.')
+    return None
+
+
+# ---------------------------------------------------------------- what is temporary
+
+def forget(folder):
+    """Delete a temporary export and the .blend that KKBP made with it."""
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.with_name(folder.name + '.blend').unlink(missing_ok=True)
+    folder.with_name(folder.name + '.blend1').unlink(missing_ok=True)
+
+
+class Temporary:
+    """The exports made for this Blender. They are also in a list on disk, for the ones that a crash leaves behind."""
+    now = {}                        # name of the export -> {'folder', 'card' (its md5), 'name'}
+
+    @staticmethod
+    def list_file(root):
+        return root / 'BepInEx/plugins/KKBridge/blender/temporary.json'
+
+    @classmethod
+    def add(cls, folder, card, name):
+        cls.now[folder.name] = {'folder': folder, 'card': card, 'name': name}
+        cls.change(folder, time.time())
+
+    @classmethod
+    def change(cls, folder, when):
+        file = cls.list_file(folder.parent.parent)
+        listed = gallery.read_json(file)
+        listed.pop(folder.name, None)
+        if when:
+            listed[folder.name] = when
+        gallery.write_json(file, listed)
+
+    @classmethod
+    def drop(cls, folder, delete=True):
+        cls.now.pop(folder.name, None)
+        if delete:
+            forget(folder)
+        cls.change(folder, None)
+
+    @classmethod
+    def clean(cls, root):
+        """Take away what a Blender that did not close well left more than a day ago."""
+        for name, when in gallery.read_json(cls.list_file(root)).items():
+            if name not in cls.now and time.time() - when > LEFTOVER and Path(name).name == name:
+                cls.drop(root / EXPORTS / name)
+
+    @classmethod
+    def with_card(cls, card):
+        return next((entry['folder'] for entry in cls.now.values()
+                     if entry['card'] == card and (entry['folder'] / MODEL).is_file()), None)
+
+
+@bpy.app.handlers.persistent
+def closing(*_):
+    for entry in list(Temporary.now.values()):
+        try:
+            Temporary.drop(entry['folder'])
+        except OSError as error:
+            print(f'KKBridge: {entry["folder"]} could not be deleted: {error}')
+
+
+# ---------------------------------------------------------------- the data that travels in the Blender file
+
+def keep_data(rig, folder):
+    """Put the data of the export (about 1 MB, without pictures nor models) in the Blender file."""
+    files = {path.relative_to(folder).as_posix(): path.read_text(encoding='utf-8-sig') for path in folder.rglob('*.json')}
+    packed = base64.b85encode(zlib.compress(json.dumps(files, ensure_ascii=False).encode(), 9)).decode()
+    text = bpy.data.texts.new(f'KKBridge data of {rig.name}')
+    text.from_string('\n'.join([folder.name] + [packed[at:at + 4000] for at in range(0, len(packed), 4000)]))
+    rig[KEPT] = text
+    unpack(rig)
+
+
+def unpack(rig):
+    """Write that data in the temporary folder of this Blender and point the character to it."""
+    text = rig.get(KEPT)
+    if not isinstance(text, bpy.types.Text):
+        return
+    name, *lines = text.as_string().split('\n')
+    folder = Path(bpy.app.tempdir) / 'kkbridge' / Path(name).name
+    if not (folder / toma_kkbp.EDIT_BONES).is_file():
+        for file, content in json.loads(zlib.decompress(base64.b85decode(''.join(lines)))).items():
+            path = folder / file
+            if folder not in path.parents or '..' in path.parts:
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding='utf-8')
+    before = rig.get(IMPORT_DIR, '')
+    rig[IMPORT_DIR] = str(folder) + '/'
+    if (folder / toma_kkbp.EDIT_BONES).is_file():
+        rig[toma_kkbp.EXPORT] = str(folder / toma_kkbp.EDIT_BONES)
+    for scene in bpy.data.scenes:
+        settings = getattr(scene, 'kkbp', None)
+        if settings and settings.import_dir and (settings.import_dir == before or Path(settings.import_dir).name == folder.name):
+            settings.import_dir = str(folder) + '/'
+
+
+@bpy.app.handlers.persistent
+def opened(*_):
+    """A file with characters that live only in it."""
+    Work.waiting.clear()            # what was being brought was for the file before
+    if Work.now:
+        Work.now['cancelled'] = True
+    for rig in bpy.data.objects:
+        if rig.type != 'ARMATURE' or KEPT not in rig:
+            continue
+        try:
+            unpack(rig)
+        except (OSError, ValueError, zlib.error) as error:
+            print(f'KKBridge: the data of {rig.name} could not be read: {error}')
+
+
+# ---------------------------------------------------------------- bringing it
+
+class Work:
+    """The cards and exports that were dropped, one after the other."""
+    waiting = []                    # dicts: name, and card or folder
+    now = None
+    message, level = '', 'INFO'
+    until = 0.0                     # when the bar at the bottom goes back to Blender's own text
+
+    @classmethod
+    def add(cls, **item):
+        cls.waiting.append(item)
+        if not bpy.app.timers.is_registered(step):
+            bpy.app.timers.register(step, first_interval=0.1, persistent=True)
+
+    @classmethod
+    def say(cls, message, level='INFO'):
+        cls.message, cls.level = message, level
+        cls.until = time.monotonic() + SHOWN
+        print('KKBridge drop:', message)
+        redraw()
+
+
+def redraw():
+    """The progress is in the panel and in the bar at the bottom of Blender, which is always in sight."""
+    for window in bpy.context.window_manager.windows:
+        window.workspace.status_text_set(f'Koikatsu · {Work.message}' if Work.message and time.monotonic() < Work.until else None)
+        for area in window.screen.areas:
+            if area.type == 'VIEW_3D':
+                area.tag_redraw()
+
+
+def step():
+    """One look at the character in progress; a timer of Blender."""
+    try:
+        if Work.now is None:
+            if not Work.waiting:
+                return None
+            item = Work.now = Work.waiting.pop(0)
+            item['began'] = time.monotonic()
+            item['stage'] = begin(item)
+        else:
+            item = Work.now
+            item['stage'] = globals()['stage_' + item['stage']](item)
+        redraw()
+    except Exception as error:      # a character that fails does not stop the next ones
+        item = Work.now
+        if item.get('own'):
+            Temporary.drop(item['folder'])
+        Work.say(f'{item["name"]}: {error}', 'ERROR')
+        item['stage'] = None
+        popup(item['name'], str(error))
+    if Work.now is not None and Work.now['stage'] is None:
+        Work.now = None
+    if Work.now:
+        Work.until = time.monotonic() + SHOWN
+    if Work.now or Work.waiting:
+        return 0.5
+    redraw()
+    return 1.0 if time.monotonic() < Work.until else None
+
+
+def begin(item):
+    if item.get('folder'):
+        return import_stage(item)
+    card = item['card'].read_bytes()
+    item['md5'] = hashlib.md5(card).hexdigest()
+    root = item['root']
+    saved = gallery.read_json(root / EXPORTS / CARDS).get(item['md5'])
+    if saved and (root / EXPORTS / saved / MODEL).is_file():
+        item['folder'] = root / EXPORTS / saved
+        return import_stage(item)
+    again = Temporary.with_card(item['md5'])
+    if again:                       # dropped before in this session: what is left of it is used again
+        item['folder'], item['card_only'] = again, True
+        return import_stage(item)
+    Temporary.clean(root)
+    talk = item['talk'] = root / 'BepInEx/plugins/KKBridge/blender'
+    talk.mkdir(parents=True, exist_ok=True)
+    lost = gallery.read_json(talk / 'status.json')      # Blender was closed before collecting it
+    if lost.get('folder') and Path(lost['folder']).name not in Temporary.now:
+        forget(root / EXPORTS / Path(lost['folder']).name)
+    (talk / 'status.json').unlink(missing_ok=True)
+    item['id'] = uuid.uuid4().hex
+    (talk / 'card.png').write_bytes(card)
+    gallery.write_json(talk / 'request.new', {'id': item['id'], 'card': 'card.png'})
+    os.replace(talk / 'request.new', talk / 'request.json')
+    Work.say(f'{item["name"]}: asking CharaStudio…')
+    return 'studio'
+
+
+def stage_studio(item):
+    answer = gallery.read_json(item['talk'] / 'status.json')
+    waited = time.monotonic() - item['began']
+    if answer.get('id') != item['id']:
+        if waited < ANSWER and not item.get('cancelled'):
+            return 'studio'
+        (item['talk'] / 'request.json').unlink(missing_ok=True)     # it must not start by surprise later
+        (item['talk'] / 'card.png').unlink(missing_ok=True)
+        if item.get('cancelled'):
+            Work.say(f'{item["name"]}: cancelled.')
+            return None
+        no_studio(item)
+        return None
+    if answer.get('state') == 'working':
+        if waited > LIMIT:
+            raise RuntimeError('CharaStudio did not finish. Look at its window.')
+        Work.message = f'{item["name"]}: {answer.get("message", "")} in CharaStudio… {int(waited)} s' \
+            + (' (cancelling)' if item.get('cancelled') else '')
+        return 'studio'
+    for file in ('card.png', 'status.json'):
+        (item['talk'] / file).unlink(missing_ok=True)
+    folder = item['root'] / EXPORTS / Path(answer['folder']).name if answer.get('folder') else None
+    if folder:
+        item['folder'], item['own'], item['card_only'] = folder, True, True
+        Temporary.add(folder, item['md5'], item['name'])
+    if answer.get('state') != 'done':
+        raise RuntimeError(answer.get('message') or 'CharaStudio could not export it.')
+    if item.get('cancelled'):
+        Temporary.drop(folder)
+        Work.say(f'{item["name"]}: cancelled.')
+        return None
+    return import_stage(item)
+
+
+def no_studio(item):
+    """Without CharaStudio only the exports from before can be used, and maybe they are not this same card."""
+    others = same_name(item['root'], item['name'])
+    text = 'CharaStudio does not answer. Open it (it can be on any scene) and drop the card again.'
+    Work.say(f'{item["name"]}: {text}', 'ERROR')
+
+    def draw(menu, _context):
+        menu.layout.label(text=text)
+        if others:
+            menu.layout.separator()
+            menu.layout.label(text='Or use what is already exported with that name:')
+        for folder in others:
+            character_row(menu.layout, f'{item["name"]}, exported {export_day(folder)}', folder)
+    show(draw, item['name'], 'ERROR')
+
+
+def import_stage(item):
+    adder = abrir_todo.add_character_module()
+    if adder is None:
+        raise RuntimeError('Enable KKBP to import characters.')
+    if adder.Job.current is not None:
+        Work.say(f'{item["name"]}: waiting for KKBP to finish another character…')
+        return 'free'
+    context = bpy.context
+    if context.mode != 'OBJECT':
+        raise RuntimeError('Go back to Object Mode and drop it again.')
+    clear_default(context.scene)
+    item['rigs'] = {obj.name for obj in bpy.data.objects if obj.type == 'ARMATURE'}
+    bpy.ops.kkbp.add_character('EXEC_DEFAULT', directory=str(item['folder']) + '/', filepath='', style=True)
+    if adder.Job.current is None:
+        raise RuntimeError(adder.Job.message or 'KKBP did not start the import.')
+    return 'kkbp'
+
+
+def stage_free(item):
+    if item.get('cancelled'):
+        if item.get('own'):
+            Temporary.drop(item['folder'])
+        Work.say(f'{item["name"]}: cancelled.')
+        return None
+    return import_stage(item) if abrir_todo.add_character_module().Job.current is None else 'free'
+
+
+def stage_kkbp(item):
+    job = abrir_todo.add_character_module().Job
+    if job.current is not None:
+        if item.get('cancelled'):
+            bpy.ops.kkbp.cancel_add_character()
+            if item.get('own'):
+                Temporary.drop(item['folder'])
+            Work.say(f'{item["name"]}: cancelled.')
+            return None
+        Work.message = f'{item["name"]}: KKBP is preparing it… {int(time.monotonic() - item["began"])} s'
+        return 'kkbp'
+    if job.message.startswith('Error'):
+        raise RuntimeError(job.message)
+    rig = next((obj for obj in bpy.data.objects if obj.type == 'ARMATURE' and obj.name not in item['rigs']
+                and obj.get(IMPORT_DIR) == str(item['folder']) + '/'), None)
+    if rig is None:
+        raise RuntimeError('KKBP did not bring the character.')
+    if item.get('card_only'):
+        rig[TEMPORARY] = item['folder'].name
+        keep_data(rig, item['folder'])
+    bpy.ops.ed.undo_push(message=f'Drop {item["name"]}')
+    Work.say(f'{item["name"]} is here, in {int(time.monotonic() - item["began"])} s.')
+    return None
+
+
+def clear_default(scene):
+    """Blender's cube, lamp and camera of a new file, as KKBP's own import does; and its plain colours."""
+    if bpy.data.filepath or {obj.name for obj in bpy.data.objects} != DEFAULT_SCENE:
+        return
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj)
+    scene.view_settings.view_transform = 'Standard'
+    scene.view_settings.look = 'None'
+
+
+# ---------------------------------------------------------------- menus
+
+def show(draw, title, icon='NONE'):
+    window = bpy.context.window or bpy.context.window_manager.windows[0]
+    if bpy.app.background:
+        return
+    with bpy.context.temp_override(window=window):
+        bpy.context.window_manager.popup_menu(draw, title=title, icon=icon)
+
+
+def popup(title, message):
+    show(lambda menu, _context: [menu.layout.label(text=line) for line in abrir_todo.re_wrap(message)], title, 'ERROR')
+
+
+def character_row(layout, text, folder):
+    row = layout.operator(KKBRIDGE_OT_bring.bl_idname, text=text, icon='ARMATURE_DATA')
+    row.folder, row.name = str(folder), text
+
+
+def draw_choices(layout, context, found):
+    layout.operator_context = 'EXEC_DEFAULT'
+
+    def row(kind, text, icon, take=''):
+        button = layout.operator(gallery.KKBRIDGE_OT_gallery.bl_idname, text=text, icon=icon)
+        button.kind, button.folder, button.take = kind, str(found.folder), take
+    export = found.export
+    if export and export.folder.name != gallery.FRAME and (export.has_all or export.names):
+        row('ALL', 'Everything: characters, scenery, motion and camera', 'PACKAGE')
+        layout.separator()
+    for name, folder in found.models[:12]:
+        character_row(layout, f'Only {name}', folder)
+    if export and export.scenery:
+        row('SCENERY', 'Only the scenery', 'SCENE_DATA')
+    if export and export.takes:
+        row('TIMELINE', 'Only the motion, on the characters of this file', 'ACTION')
+    if found.take:
+        rig = toma_kkbp.kkbp_rig(context) or toma_otro.target_armature(context)
+        if rig:
+            row('TAKE', f'Only the motion, on {rig.name}', 'ACTION', found.take)
+        else:
+            layout.label(text='For the motion, drop it with a character selected', icon='INFO')
+    for name in dict.fromkeys(found.missing):
+        layout.label(text=f'{name} has no KKBP export', icon='INFO')
+
+
+class KKBRIDGE_OT_drop(bpy.types.Operator):
+    bl_idname = 'kkbridge.drop'
+    bl_label = 'Bring from Koikatsu'
+    bl_description = 'Brings the character of a card, or what a picture of KKBridge or KKBP shows'
+    bl_options = {'INTERNAL'}
+
+    directory: bpy.props.StringProperty(subtype='DIR_PATH', options={'HIDDEN', 'SKIP_SAVE'})
+    files: bpy.props.CollectionProperty(type=bpy.types.OperatorFileListElement, options={'HIDDEN', 'SKIP_SAVE'})
+    filepath: bpy.props.StringProperty(subtype='FILE_PATH', options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        paths = [Path(self.directory) / file.name for file in self.files if file.name] or [Path(self.filepath)]
+        menus = []
+        for path in paths:
+            try:
+                path = Path(bpy.path.abspath(str(path)))
+                found = identify(path, context)
+                if found is None:
+                    if not give_back(context, path):
+                        self.report({'ERROR'}, f'{path.name} has nothing of Koikatsu')
+                    continue
+                root = game_of(path, context)
+                if root is None:
+                    raise ValueError('The folder of the game was not found.')
+            except (ValueError, OSError) as error:
+                self.report({'ERROR'}, f'{path.name}: {error}')
+                continue
+            if found.card:
+                Work.add(name=found.title, card=found.card, root=root)
+            elif found.folder is None:
+                Work.add(name=found.title, folder=found.models[0][1], root=root)
+            else:
+                menus.append(found)
+        if menus:                   # Blender shows one menu at a time: with several scenes, the first
+            found = menus[0]        # and not while it is still handling the drop: it would close at once
+            bpy.app.timers.register(lambda: show(lambda menu, ctx: draw_choices(menu.layout, ctx, found), found.title,
+                                                 'IMAGE_DATA'), first_interval=0.1)
+        return {'FINISHED'}
+
+
+class KKBRIDGE_OT_bring(bpy.types.Operator):
+    bl_idname = 'kkbridge.bring_character'
+    bl_label = 'Bring this character'
+    bl_description = 'Adds this character to the file, imported by KKBP in the background'
+    bl_options = {'INTERNAL'}
+
+    folder: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    name: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, _context):
+        folder = Path(self.folder)
+        Work.add(name=re.sub(r'^(\d+_)?(Studio_)?', '', folder.name).strip(), folder=folder)
+        return {'FINISHED'}
+
+
+class KKBRIDGE_OT_drop_cancel(bpy.types.Operator):
+    bl_idname = 'kkbridge.drop_cancel'
+    bl_label = 'Cancel'
+    bl_description = 'Stops the characters that were dropped. What was exported for them is deleted'
+    bl_options = {'INTERNAL'}
+
+    def execute(self, _context):
+        Work.waiting.clear()
+        if Work.now:
+            Work.now['cancelled'] = True
+        return {'FINISHED'}
+
+
+def temporary_of(rig):
+    entry = Temporary.now.get(rig.get(TEMPORARY, '')) if rig else None
+    return entry if entry and (entry['folder'] / MODEL).is_file() else None
+
+
+class KKBRIDGE_OT_keep(bpy.types.Operator):
+    bl_idname = 'kkbridge.keep_character'
+    bl_label = 'Save on the computer'
+    bl_description = ('Keeps the KKBP export of this character and its .blend (about 80 MB), to bring it to other files '
+                      'without CharaStudio. Without this it is only in this Blender file')
+    bl_options = {'INTERNAL'}
+
+    rig: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, _context):
+        rig = bpy.data.objects.get(self.rig)
+        entry = temporary_of(rig)
+        if entry is None:
+            self.report({'ERROR'}, 'Its export is not there any more. Drop the card again to save it.')
+            return {'CANCELLED'}
+        folder = entry['folder']
+        index = gallery.read_json(folder.parent / CARDS)
+        index[entry['card']] = folder.name
+        gallery.write_json(folder.parent / CARDS, index)
+        Temporary.drop(folder, delete=False)
+        self.report({'INFO'}, f'{entry["name"]} saved in {folder}')
+        return {'FINISHED'}
+
+
+def materials_of(objects):
+    """Their materials, and the versions of them that KKBridge's styles remember."""
+    found, more = set(), {slot.material for obj in objects for slot in obj.material_slots if slot.material}
+    while more:
+        found |= more
+        more = {value for item in more for value in item.values() if isinstance(value, bpy.types.Material)} - found
+    return found
+
+
+class KKBRIDGE_OT_discard(bpy.types.Operator):
+    bl_idname = 'kkbridge.discard_character'
+    bl_label = 'Take it out'
+    bl_description = 'Removes this character from the file, and everything that was made to bring it'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    rig: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        rig = bpy.data.objects.get(self.rig)
+        top = next((child for child in context.scene.collection.children if rig and rig.name in child.all_objects), None)
+        if top is None:
+            self.report({'ERROR'}, 'That character is not in this scene.')
+            return {'CANCELLED'}
+        if any(obj != rig and obj.type == 'ARMATURE' and (obj.get('rig') or obj.get(IMPORT_DIR)) for obj in top.all_objects):
+            self.report({'ERROR'}, 'There is another character in the same collection. Delete it by hand.')
+            return {'CANCELLED'}
+        name, entry, text = rig.get(TEMPORARY), temporary_of(rig), rig.get(KEPT)
+        personaje_anime.restore(rig)                    # its Cycles style has lights of its own
+        fill = [obj for obj in bpy.data.objects if obj.type == 'LIGHT' and obj.get(personaje_pbr.FILL) == rig]
+        materials = materials_of(top.all_objects)
+        data = {obj.data for obj in top.all_objects if obj.data}
+        data.update(lamp.data for lamp in fill)
+        inside = [top, *top.children_recursive]
+        bpy.data.batch_remove({*top.all_objects, *fill, *inside})
+        bpy.data.batch_remove([item for item in data if item.users == 0])
+        users = bpy.data.user_map(subset=materials)     # KKBridge keeps the ones of a character from being cleaned up
+        bpy.data.batch_remove([item for item in materials if not users.get(item, set()) - materials])
+        if not character_kkbp.styled(context.scene):
+            character_kkbp.release(context, context.scene)
+        if isinstance(text, bpy.types.Text) and text.users <= 1:
+            bpy.data.texts.remove(text)
+        if entry and not any(obj.get(TEMPORARY) == name for obj in bpy.data.objects):
+            Temporary.drop(entry['folder'])
+        settings = getattr(context.scene, 'kkbp', None)
+        if settings and settings.import_dir and Path(settings.import_dir).name == name:
+            settings.import_dir = settings.character_name = ''
+        return {'FINISHED'}
+
+
+PLACES = (('CARDS', 'Character cards', 'The cards of the game, UserData/chara'),
+          ('CHARACTERS', 'Characters already exported', 'KKBP\'s pictures, Export_PMX/Previews'),
+          ('ALL', 'Whole scenes', 'Every scene of EXPORT ALL, out/Previews/Open all'),
+          ('SCENERY', 'Scenery', 'Every scenery of EXPORT SCENE, out/Previews/Scenery'),
+          ('TIMELINE', 'Timelines', 'Every take with all its characters, out/Previews/Timeline'),
+          ('TAKE', 'Takes, one for each character', 'Every take of each character, out/Previews/Take'))
+
+
+class KKBRIDGE_OT_pictures(bpy.types.Operator):
+    bl_idname = 'kkbridge.open_pictures'
+    bl_label = 'Open the pictures to drag'
+    bl_description = 'Opens the folder of the pictures in the file manager, to drag them from there to the 3D view'
+    bl_options = {'INTERNAL'}
+
+    place: bpy.props.EnumProperty(items=PLACES)
+
+    def execute(self, context):
+        out = toma_otro.takes_folder(context)
+        roots = toma_otro.export_roots(context)
+        game = roots[0].parent if roots else (abrir_todo.game_root(Path(out)) if out else None)
+        folder = None
+        try:
+            if self.place == 'CARDS' and game:
+                folder = next((path for path in (game / 'UserData/chara/female', game / 'UserData/chara') if path.is_dir()), None)
+            elif self.place == 'CHARACTERS' and game and previews():
+                folder = previews().prepare(game / EXPORTS)
+            elif self.place in gallery.KINDS and out:
+                folder = gallery.prepare(Path(out), self.place)
+        except OSError as error:
+            self.report({'ERROR'}, str(error))
+            return {'CANCELLED'}
+        if folder is None:
+            self.report({'ERROR'}, 'There are no pictures of that yet.')
+            return {'CANCELLED'}
+        bpy.ops.wm.path_open(filepath=str(folder))
+        return {'FINISHED'}
+
+
+# Blender gives a dropped picture to these two, by the view it falls on. While KKBridge is on it receives it in their
+# place, and gives them back every one that is not from Koikatsu: with two receivers Blender asks with a menu each time.
+BLENDERS = {'VIEW3D_FH_empty_image': 'object.empty_image_add',
+            'VIEW3D_FH_camera_background_image': 'view3d.camera_background_image_add'}
+
+
+def blenders():
+    """(class, operator) of the ones that this Blender has."""
+    module = sys.modules.get('bl_operators.view3d')
+    return [(getattr(module, name), operator) for name, operator in BLENDERS.items() if hasattr(module, name)]
+
+
+def give_back(context, path):
+    """Do with a picture what Blender does without KKBridge. False if it would do nothing."""
+    for handler, operator in blenders():
+        if handler.poll_drop(context):
+            module, function = operator.split('.')
+            getattr(getattr(bpy.ops, module), function)('INVOKE_DEFAULT', True, filepath=str(path))
+            return True
+    return False
+
+
+class KKBRIDGE_FH_picture(bpy.types.FileHandler):
+    bl_idname = 'KKBRIDGE_FH_picture'
+    bl_label = 'Bring from Koikatsu, or add the image'
+    bl_import_operator = 'kkbridge.drop'
+    bl_file_extensions = next((handler.bl_file_extensions for handler, _operator in blenders()), '.png')
+
+    @classmethod
+    def poll_drop(cls, context):
+        return context.area is not None and context.area.type == 'VIEW_3D'
+
+
+class KKBRIDGE_PT_drop(bpy.types.Panel):
+    bl_idname = 'KKBRIDGE_PT_drop'
+    bl_label = 'Drag a picture to the 3D view'
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'KKBridge'
+
+    def draw(self, context):
+        box = self.layout
+        box.operator_menu_enum(KKBRIDGE_OT_pictures.bl_idname, 'place', text='Open the pictures to drag', icon='FILE_FOLDER')
+        if Work.now or Work.waiting:
+            row = box.row(align=True)
+            row.label(text=Work.message, icon='TIME')
+            row.operator(KKBRIDGE_OT_drop_cancel.bl_idname, text='', icon='X')
+            if Work.waiting:
+                box.label(text=f'{len(Work.waiting)} more waiting')
+        elif Work.message:
+            for line in abrir_todo.re_wrap(Work.message):
+                box.label(text=line, icon='ERROR' if Work.level == 'ERROR' else 'CHECKMARK')
+        for rig in context.scene.objects:
+            if rig.type != 'ARMATURE' or not temporary_of(rig):
+                continue
+            column = box.column(align=True)
+            column.label(text=f'{temporary_of(rig)["name"]}: only in this file', icon='ARMATURE_DATA')
+            row = column.row(align=True)
+            row.operator(KKBRIDGE_OT_keep.bl_idname, text='Save on PC', icon='FILE_TICK').rig = rig.name
+            row.operator(KKBRIDGE_OT_discard.bl_idname, icon='TRASH').rig = rig.name
+
+
+CLASSES = (KKBRIDGE_OT_drop, KKBRIDGE_OT_bring, KKBRIDGE_OT_drop_cancel, KKBRIDGE_OT_keep, KKBRIDGE_OT_discard,
+           KKBRIDGE_OT_pictures, KKBRIDGE_FH_picture, KKBRIDGE_PT_drop)
+HANDLERS = ((bpy.app.handlers.load_post, opened), (bpy.app.handlers.exit_pre, closing))
+
+
+def register_props():
+    for handlers, function in HANDLERS:
+        handlers.append(function)
+    for handler, _operator in blenders():
+        if handler.is_registered:
+            bpy.utils.unregister_class(handler)
+
+
+def unregister_props():
+    for handler, _operator in blenders():
+        if not handler.is_registered:
+            bpy.utils.register_class(handler)
+    for handlers, function in HANDLERS:
+        for old in list(handlers):
+            if getattr(old, '__name__', '') == function.__name__ and getattr(old, '__module__', '') == __name__:
+                handlers.remove(old)

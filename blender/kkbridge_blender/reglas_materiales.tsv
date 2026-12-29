@@ -1,0 +1,20 @@
+# semantic role, Unity type and ordered property names. The first populated slot wins.
+albedo	color	_MainTex _BaseMap _AlbedoMap _Base _BaseColorMap _DiffuseMap _DiffuseTex _AlbedoTex _BaseTex
+tint	Color	_Color _BaseColor _TintColor _Albedo _DiffuseColor _AlbedoColor _Diffusecolor
+normal	normal	_BumpMap _NormalMap _NormalTex _NormalMapTex _NormalTexture _Normal
+strength	Float	_BumpScale _NormalMapScale _NormalScale _NormalStrength _NormalIntensity
+emission	color	_EmissionMap _Emissive_Tex _EmissiveMap _EmissionTex _EmissiveTex
+glow	Color	_EmissionColor _Emissive_Color _EmissiveColor
+power	Float	_EmissionIntensity _EmissionStrength _EmissionPower _EmissiveIntensity _EmissiveStrength
+roughness	Float	_Roughness _PerceptualRoughness
+smoothness	Float	_Glossiness _Smoothness _Gloss
+metallic	Float	_Metallic _Metalness
+opacity	Float	_Opacity _OpacityStrength
+alpha	data	_OpacityMap _OpacityTex _OpacityTexture
+rough	data	_RoughnessMap _RoughnessTex _RoughMap
+smooth	data	_SmoothnessMap _GlossinessMap _GlossMap
+metal	data	_MetallicMap _MetalnessMap _MetallicTex
+orm	data	_ORMMap _ORM _OcclusionRoughnessMetallic
+mr	data	_MetallicRoughnessMap _MetallicRoughnessTexture
+metal_gloss	data	_MetallicGlossMap
+spec_gloss	color	_SpecGlossMap

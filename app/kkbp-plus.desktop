@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=KKBP Plus
+Comment=Koikatsu characters, poses and scenes in Blender
+Exec=kkbp-plus
+Icon=kkbp-plus
+Terminal=false
+Categories=Graphics;3DGraphics;
