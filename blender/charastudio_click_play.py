@@ -1,6 +1,6 @@
 bl_info = {
     "name": "CharaStudio Click to Play",
-    "author": "Codex",
+    "author": "MeganeNya",
     "version": (1, 1, 0),
     "blender": (5, 0, 0),
     "category": "Animation",

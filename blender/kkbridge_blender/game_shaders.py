@@ -12,6 +12,7 @@ from functools import lru_cache
 
 from . import escenario_xukmi as xk
 from .escenario import NO_TILING, UNITY_TO_BLENDER, UV_SETS, linear_color, tiling
+from .escenario_luz import MORE_LIGHTS
 from .rutas import game_folder
 from .game_program import Unsupported, decode, run
 
@@ -556,6 +557,13 @@ class Writer:
 
 # ---------------------------------------------------------------- what a program reads
 
+class Lamp:
+    """The light that a pass draws: towards it and its colour, whether it is on, its shadow, and near for one with a place."""
+
+    def __init__(self, key, towards, colour, on, shade=None, near=None):
+        self.key, self.towards, self.colour, self.on, self.shade, self.near = key, towards, colour, on, shade, near
+
+
 class Material(xk.Inputs):
     """The geometry, the light and the values of a material, for the programs of its shader."""
 
@@ -570,7 +578,28 @@ class Material(xk.Inputs):
             light = g.n.new("ShaderNodeGroup")
             light.node_tree, light.label = xk.light_group(builder.tag, builder.sun_index), "Main light"
             self.L, self.light_color, self.light_on = light.outputs["L"], light.outputs["Color"], light.outputs["Activa"]
-        self.shade, self.ramp_tree = self.shadow_factor(), xk.ramp_group(builder, self.settings)
+        self.ramp_tree = xk.ramp_group(builder, self.settings)
+        self.lamp = self.main = Lamp("", self.L, self.light_color, self.light_on, self.shadow_factor()) if self.lit else None
+
+    def another(self, index):
+        """The light with that number in the scene, for its own pass."""
+        g, node = self.g, self.g.n.new("ShaderNodeGroup")
+        source = self.builder.sources[index]
+        node.label = source.name
+        if source.data.type == "SUN":
+            node.node_tree = xk.light_group(self.builder.tag, index)
+            towards, on = node.outputs["L"], node.outputs["Activa"]
+            channels = self.builder.shadow_channels
+            shade = self.shadow_factor(lamp=source, towards=towards, on=on, channel=channels.index(index)) if index in channels and source.data.use_shadow else None
+            return Lamp(f" {index}", towards, node.outputs["Color"], on, shade)
+        node.node_tree = xk.point_group(self.builder, index)
+        offset = g.sub(node.outputs["P"], self.geometry().outputs["Position"])
+        reach = g.f("MULTIPLY", g.f("SQRT", node.outputs["A"]), 0.2)        # 1 / range, from Unity's 25 / range^2
+        cone = 1.0
+        if source.data.type == "SPOT":
+            from .escenario_atenuacion import cone as spot
+            cone = spot(g, source, g.v("NORMALIZE", offset))[1]
+        return Lamp(f" {index}", offset, node.outputs["C"], node.outputs["E"], near=(reach, cone))
 
     def once(self, name, make):
         """A source of nodes: made when the first formula that uses it is written."""
@@ -678,14 +707,21 @@ class Material(xk.Inputs):
             return float((self.settings.get(name) or (0.0, 0.0, 0.0, 0.0))[lane])
         if name in ("_linewidthG", "_FaceNormalG", "_FaceShadowG"):
             return float(self.settings.get(name) or 0.0) if lane == 0 else 0.0
+        lamp = self.lamp
         if name == "_LightColor0":
-            if not self.lit:
+            if lamp is None:
                 return 0.0
-            return 1.0 if lane == 3 else self.lanes("point", "light colour", lambda _: self.light_color, 0.0)[lane]
+            return 1.0 if lane == 3 else self.lanes("point", "light colour" + lamp.key, lambda _: lamp.colour, 0.0)[lane]
         if name == "_WorldSpaceLightPos0":
-            if not self.lit or lane == 3:
-                return 0.0
-            return self.lanes("unit", "light direction", lambda _: self.turned(self.L), -1.0, 1.0)[lane]
+            if lamp is None or lane == 3:
+                return float(lamp is not None and lamp.near is not None)
+            if lamp.near:
+                return self.lanes("point", "way to the light" + lamp.key, lambda _: self.turned(lamp.towards))[lane]
+            return self.lanes("unit", "light direction" + lamp.key, lambda _: self.turned(lamp.towards), -1.0, 1.0)[lane]
+        if name == "unity_WorldToLight":            # the point, which is the origin, in ranges of the light
+            if lane < 12 or lane == 15:
+                return float(lane // 4 == lane % 4)
+            return self.lanes("point", "place in the light" + lamp.key, lambda _: self.g.v("SCALE", self.turned(lamp.towards), scale=lamp.near[0]))[lane - 12]
         if name == "_WorldSpaceCameraPos":
             return 0.0 if lane == 3 else self.lanes("unit", "view", lambda _: self.turned(self.geometry().outputs["Incoming"]), -1.0, 1.0)[lane]
         if name == "_Time":
@@ -724,7 +760,18 @@ class Material(xk.Inputs):
 
     def sample(self, name, uv):
         if name == "_ShadowMapTexture":
-            return [1.0 if self.shade is None else self.number("shadow", lambda _: self.shade, 0.0, 1.0)] * 4
+            lamp = self.lamp
+            return [1.0 if lamp is None or lamp.shade is None else self.number("shadow" + lamp.key, lambda _: lamp.shade, 0.0, 1.0)] * 4
+        if name == "_LightTexture0":                # how a light with a place fades: Unity's table by the square of the distance
+            from .escenario_atenuacion import unity_radial
+            lamp, key = self.lamp, "fading" + self.lamp.key
+
+            def fading(writer):
+                fade = unity_radial(self.g, writer.scalar(uv[0]))
+                return fade if known(lamp.near[1]) else self.g.f("MULTIPLY", fade, lamp.near[1])
+            faded = self.number(key, fading, 0.0, 1.0)
+            faded.args = (key, uv[0])
+            return [faded] * 4
         if name.startswith("unity_SpecCube"):
             return [0.0] * 4
         uv = [0.0 if known(v) and math.isnan(v) else v for v in uv]     # D3D11 reads there
@@ -799,6 +846,21 @@ def pass_of(name, light):
     raise Unsupported("no such pass")
 
 
+def add_lights(x, name):
+    """What the lights after the main one add, each with its pass of the shader: [(colour, whether it is on)]."""
+    added = []
+    for index in x.builder.more_lights if name in MORE_LIGHTS else ():
+        try:
+            x.lamp = x.another(index)
+            words = "POINT" if x.lamp.near else "DIRECTIONAL SHADOWS_SCREEN" if x.lamp.shade is not None else "DIRECTIONAL"
+            out, _ = follow(x, name, pass_of(name, "FORWARDADD"), words)
+            added.append(([0.0 if known(v) and math.isnan(v) else v for v in out[:3]], x.lamp.on))
+        except Unsupported as reason:
+            print(f"KKBridge: {name} without the light {index}: {reason}")
+    x.lamp = x.main
+    return added
+
+
 def draw(builder, material, info, name=None, outline=False, then=None):
     """Fills material with the shader's colour pass, or its outline; then(x, colour) can still change the colour. Raises Unsupported, with nothing done to the material
     but its nodes, if that cannot be."""
@@ -816,7 +878,7 @@ def draw(builder, material, info, name=None, outline=False, then=None):
     shadowed = [w for w in wanted if "SHADOWS_SCREEN" in w.split()]
     plain = [w for w in wanted if w not in shadowed]
     off = lambda words: (-sum(w.endswith("_OFF") for w in words.split()), len(words))
-    words = min(shadowed if x.shade is not None and shadowed and not outline else plain or wanted, key=off)
+    words = min(shadowed if x.main is not None and x.main.shade is not None and shadowed and not outline else plain or wanted, key=off)
     out, thrown = follow(x, name, number, words)
     out = [0.0 if known(v) and math.isnan(v) else v for v in out]
     blend = [int(info["valores"].get(v, 0) if isinstance(v, str) else v) for v in one["blend"]]
@@ -824,11 +886,14 @@ def draw(builder, material, info, name=None, outline=False, then=None):
         blend = [1, 0]
     if blend not in ([1, 0], [5, 10], [1, 10], [1, 1]):
         raise Unsupported(f"blending {blend}")
+    added = [] if outline else add_lights(x, name)
     writer = Writer(g, x.maths, x.sources)
-    writer.write([*out, thrown])
+    writer.write([*out, thrown, *(v for light, _ in added for v in light)])
     colour = writer.vector(out[:3])
     if not hasattr(colour, "is_output"):
         colour = g.rgb(colour)
+    for light, on in added:
+        colour = g.add(colour, g.v("SCALE", writer.vector(light), scale=on))
     if then:
         colour = then(x, colour)
     kept = 1.0 if known(thrown) and not thrown else g.f("SUBTRACT", 1.0, writer.scalar(thrown))

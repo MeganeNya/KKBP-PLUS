@@ -10,7 +10,7 @@ tagline = "Imports Koikatsu models into Blender"
 maintainer = "fork of KKBP"
 type = "add-on"
 tags = ["Import-Export"]
-blender_version_min = "4.5.0"
+blender_version_min = "5.2.0"
 license = ["SPDX:MIT"]
 platforms = ["windows-x64", "macos-arm64", "linux-x64"]
 

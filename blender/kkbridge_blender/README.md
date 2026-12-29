@@ -25,4 +25,6 @@ This add-on has no shaders or tables of Koikatsu. In Original mode it opens the 
 
 `tests/test_game_shaders.py` compares the nodes with the programs, point by point.
 
-xukmi's shaders are made from [their source](https://github.com/xukmi/KKShadersPlus) (MIT). The shaders of other mods get a general look from the names of their properties, and the screen effects of mods (blur plates, fog, xukmi's FX) are left out: the panel says which ones.
+xukmi's shaders are made from [their source](https://github.com/xukmi/KKShadersPlus) (MIT). The shaders of other mods get a general look from the names of their properties, and the screen effects of mods (blur plates, fog, most of xukmi's FX) are left out: the panel says which ones. The depth of field of xukmi's items (DOF and DOFBokeh) does work, in the three looks, with the values of their sliders.
+
+In Original mode, two of the game's materials (`main_StandardMDK_studio` and `main_emblem`) also take the lights that come after the main one, as in CharaStudio, and tell apart the shadows of up to three suns.

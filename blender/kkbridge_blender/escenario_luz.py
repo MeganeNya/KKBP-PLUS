@@ -7,6 +7,8 @@ The Original shaders recover Unity's irradiance at the actual surface point.
 import math
 
 import bpy
+import numpy as np
+from mathutils import Vector
 
 PASS = 'kk_pase_luz'          # 0 base, -1 rendered viewport, positive = export index + 1
 PREVIEW = 'kk_vista_luces'
@@ -51,6 +53,39 @@ def spot_blend(cone):
 
 def illuminates(light, layer):
     return bool((int(light.get('mascara', -1)) & 0xFFFFFFFF) & (1 << int(layer)))
+
+
+CHANNELS = 'kk_soles_sombra'     # of an object: the suns whose shadow it tells apart, at most three, the main one first
+MORE_LIGHTS = ('Shader Forge/main_StandardMDK_studio', 'Shader Forge/main_emblem')   # the game's shaders with a pass for them
+PIXEL_LIGHTS = 4                 # Studio's limit of lights drawn pixel by pixel, the same at every quality
+
+
+def more_lights(data, obj, indices, main):
+    """The lights after the main one that Unity draws on obj in passes of their own: the Important ones, and
+    the brightest of the Auto ones while there are fewer than its limit."""
+    from .escenario import unity_world
+    if not obj.data.vertices:
+        return ()
+    points = np.empty(len(obj.data.vertices) * 3, np.float32)
+    obj.data.vertices.foreach_get('co', points)
+    ends = points.reshape(-1, 3).min(0), points.reshape(-1, 3).max(0)
+    corners = [obj.matrix_world @ Vector([ends[i >> axis & 1][axis] for axis in range(3)]) for i in range(8)]
+    low, high = ([edge(c[axis] for c in corners) for axis in range(3)] for edge in (min, max))
+    always, maybe = [], []
+    for index in indices:
+        info = data['luces'][index]
+        if index == main or info.get('modo') == 'ForceVertex' or info.get('tipo') not in ('Directional', 'Point', 'Spot'):
+            continue
+        power = info.get('intensidad', 1.0) * max(info.get('color', [1, 1, 1])[:3])
+        if info['tipo'] != 'Directional':
+            at, reach = unity_world(info['mundo']).to_translation(), max(info.get('alcance', 10.0), 1e-3)
+            away = sum(max(low[i] - at[i], 0.0, at[i] - high[i]) ** 2 for i in range(3))
+            if away >= reach ** 2:
+                continue
+            power /= 1 + 25 * away / reach ** 2
+        (always if info.get('modo') == 'ForcePixel' else maybe).append((not info.get('activa', True), -power, index))
+    room = max(PIXEL_LIGHTS - (main is not None) - len(always), 0)
+    return tuple(index for _, _, index in sorted(always) + sorted(maybe)[:room])
 
 
 def active_indices(data):
@@ -133,7 +168,9 @@ def link_lamp(light, info, collection, objects, mode='original'):
         fill.data.use_shadow = False
         fill.light_linking.receiver_collection = linked('Receive no shadows · ' + light.name, unshadowed)
     if mode == 'original' and light.data.type == 'SUN':
-        shadow_sampler(light, collection, [o for o in sampled if o['kk_sol_sombra'] == light[INDEX]])
+        shadow_sampler(light, collection, [o for o in sampled if o['kk_sol_sombra'] == light[INDEX] and CHANNELS not in o])
+        for channel in range(3 if light.data.use_shadow else 0):
+            shadow_sampler(light, collection, [o for o in sampled if light[INDEX] == [*o.get(CHANNELS, ()), -1, -1, -1][channel]], channel)
     if mode in ('original', 'rtx') and 0 < strength < 1:
         fill = follow(light, collection, 'shadow lightness')
         fill['kk_relleno'] = True
@@ -281,8 +318,9 @@ def portrait_shadows(scene):
     return True
 
 
-def shadow_sampler(light, collection, receivers):
-    """White, normalized copy visible exclusively to Studio's custom toon shaders.
+def shadow_sampler(light, collection, receivers, channel=None):
+    """White, normalized copy visible exclusively to Studio's custom toon shaders (red, green or blue with a
+    channel, for the objects that tell apart the shadows of several suns).
 
     Shader to RGB measures the fraction of the sun that is visible, including
     off-camera blockers. The light can even be black: its direction and its
@@ -291,8 +329,9 @@ def shadow_sampler(light, collection, receivers):
     if not receivers:
         return
     from .escenario import drive
-    data = bpy.data.lights.new(f'Shadow · {light.name}', 'SUN')
-    data.color = (1.0, 1.0, 1.0)
+    name = f'Shadow · {light.name}' if channel is None else f'Shadow {"RGB"[channel]} · {light.name}'
+    data = bpy.data.lights.new(name, 'SUN')
+    data.color = (1.0, 1.0, 1.0) if channel is None else [float(i == channel) for i in range(3)]
     data.energy = math.pi
     data.specular_factor = data.volume_factor = data.transmission_factor = 0.0
     data.use_shadow = True

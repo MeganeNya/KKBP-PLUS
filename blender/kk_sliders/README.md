@@ -47,21 +47,19 @@ weights of its place on the average skin. Nothing accumulates: the shape is alwa
 
 | File | What it does |
 |---|---|
-| `kk_sliders/__init__.py` | Panel, sliders and buttons |
-| `kk_sliders/sliders.py` | What is kept in the character, and how its meshes and its rig are changed |
-| `kk_sliders/fitting.py`, `model.json` | The average character, and how it is fitted inside another one |
-| `kk_sliders/fixes.py` | "Fix by hand": the list, the click on the character and what each part can be |
-| `kk_sliders/skeleton.py` | Finds the bones of any humanoid skeleton |
-| `kk_sliders/formulas.py`, `rules.py`, `formulas.json` | What each slider does to the bones of the game |
-| `kk_sliders/table.py` | Names and sections |
-| `tests/test_sliders.py` | Checks a character: every slider has an effect in its place, and everything comes back |
-| `tests/test_fixes.py` | Breaks the detection of a character on purpose and corrects it only with "Fix by hand" |
-| `tools/build_model.py` | Makes `model.json` from a character imported with KKBP |
+| `__init__.py` | Panel, sliders and buttons |
+| `sliders.py` | What is kept in the character, and how its meshes and its rig are changed |
+| `fitting.py` | How the average character is fitted inside another one |
+| `fixes.py` | "Fix by hand": the list, the click on the character and what each part can be |
+| `skeleton.py` | Finds the bones of any humanoid skeleton |
+| `formulas.py`, `rules.py` | What each slider does to the bones of the game |
+| `game.py`, `game_folder.py`, `measure.py` | Find your game and take from it, once, the average character and the tables of the sliders |
+| `meshes.py` | Reads and writes meshes and bones |
+| `table.py` | Names and sections |
 
-`rules.py`, `skeleton.py` and part of the formulas are also in [KKBP Extras](../05-KKBP-Extras/README.md): a fix there has to be
-made here too. License: GPL-3.0-or-later.
+License: MIT, like the rest of KKBP Plus.
 
 ## Install
 
-On this computer, `bash enlazar.sh` from the main folder. On another one, compress the `kk_sliders` folder in a ZIP and use
-**Edit > Preferences > Add-ons > Install from Disk**.
+With the launcher of KKBP Plus, or by hand: `kk_sliders-….zip` of the release in **Edit > Preferences > Add-ons > Install from
+Disk**.

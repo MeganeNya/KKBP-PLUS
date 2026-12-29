@@ -543,23 +543,31 @@ class Inputs(MaterialInputs):
             node.label = 'Point light %d' % index
             self.points.append({k: node.outputs[k] for k in ('P', 'C', 'A', 'E')})
 
-    def shadow_factor(self, plus=False):
+    def shadow_factor(self, plus=False, lamp=None, towards=None, on=None, channel=0):
         """The light's *projected* shadow as a factor (None without a shadow): Unity's attenuation, 1 - strength
         in full shadow. The sampler is linked only to objects lit by their own shader graphs. xukmi's Plus
         shaders (MainItemPlus, SkinPlus) take saturate(2 atten - 1): twice the contrast, black
-        in full shadow from a strength of 0.5 on."""
-        lamp = self.builder.shadow_source
+        in full shadow from a strength of 0.5 on.
+        An object with more than one sun with shadows (builder.shadow_channels) has a sampler for each, red,
+        green and blue: channel says whose shadow this is. lamp, towards, on: a light that is not the main one."""
+        if lamp is None:
+            lamp, towards, on = self.builder.shadow_source, self.L, self.light_on
         if lamp is None:
             return None
         g = self.g
         lambert = g.n.new('ShaderNodeBsdfDiffuse')
         lambert.inputs['Color'].default_value = (1, 1, 1, 1)
-        g._set(lambert.inputs['Normal'], self.L)
+        g._set(lambert.inputs['Normal'], towards)
         measure = g.n.new('ShaderNodeShaderToRGB')
         measure.label = 'Sombra proyectada'
         g._set(measure.inputs[0], lambert.outputs[0])
-        amount = g.f('MULTIPLY', self.light_on, lamp.data['kk_fuerza_sombra'] * (2.0 if plus else 1.0))
-        dark = g.f('MULTIPLY', amount, g.f('SUBTRACT', 1.0, measure.outputs[0], clamp=True), clamp=True)
+        seen = measure.outputs[0]
+        if self.builder.shadow_channels:
+            split = g.n.new('ShaderNodeSeparateColor')
+            g._set(split.inputs[0], seen)
+            seen = split.outputs[channel]
+        amount = g.f('MULTIPLY', on, lamp.data['kk_fuerza_sombra'] * (2.0 if plus else 1.0))
+        dark = g.f('MULTIPLY', amount, g.f('SUBTRACT', 1.0, seen, clamp=True), clamp=True)
         return g.f('SUBTRACT', 1.0, dark)
 
     def shadow(self, ramp, plus=False):

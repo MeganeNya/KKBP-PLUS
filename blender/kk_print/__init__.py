@@ -1,7 +1,7 @@
 """KK Print: turns a Koikatsu character into STL files that are ready to print."""
 bl_info = {
     "name": "KK Print (Koikatsu to STL)",
-    "author": "Claude Code",
+    "author": "MeganeNya",
     "version": (1, 3, 0),
     "blender": (5, 2, 0),
     "location": "3D View > Sidebar > KK Print",

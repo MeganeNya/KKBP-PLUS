@@ -1,13 +1,13 @@
 """KK Sliders: Koikatsu's face and body sliders for any character."""
 bl_info = {
     "name": "KK Sliders (face and body sliders for any character)",
-    "author": "Claude Code",
+    "author": "MeganeNya",
     "version": (1, 1, 0),
     "blender": (5, 2, 0),
     "location": "3D View > Sidebar > KK Sliders",
     "description": "The face and body sliders of Koikatsu's character maker on any character with a humanoid skeleton",
     "category": "Rigging",
-    "license": "GPL-3.0-or-later",
+    "license": "MIT",
 }
 
 from types import SimpleNamespace

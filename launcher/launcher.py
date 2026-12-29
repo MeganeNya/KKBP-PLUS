@@ -39,7 +39,7 @@ WINDOWS = os.name == "nt"
 DATA = (Path(os.environ.get("APPDATA", Path.home())) / "KKBP Plus" if WINDOWS
         else Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "kkbp-plus")
 KEY = secrets.token_urlsafe(24)         # only the page opened by this launcher knows it
-OLDEST_BLENDER = (4, 5)
+OLDEST_BLENDER = (5, 2)
 INSIDE = "KKBPPLUS_LAUNCHER"             # set while an updated launcher runs: the program that opened it
 FIRST = json.loads(os.environ.get(INSIDE) or "null") or (
     [os.environ.get("APPIMAGE") or sys.executable] if getattr(sys, "frozen", False) else [sys.executable, str(HERE / "launcher.py")])

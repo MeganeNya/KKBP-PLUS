@@ -87,6 +87,7 @@ def build(scene, data, folder, main_layer, point_layers, source=None, camera_eff
     c = Comp(tree)
     n = tree.nodes
     out = n.new('NodeGroupOutput')
+    from . import escenario_enfoque
     depth = occlusion = None
     camera = data.get('camara') or {}
     effects = (camera.get('efectos') or {}) if camera_effects else {}
@@ -96,6 +97,8 @@ def build(scene, data, folder, main_layer, point_layers, source=None, camera_eff
         node = n.new('CompositorNodeImage'); node.image = source
         image = node.outputs['Image']
     else:
+        if escenario_enfoque.items(data):
+            main_layer.use_pass_z = True
         if dof:
             main_layer.use_pass_z = True
         use_ao = (ao.get('ApplyMethod') == 'PostEffect' and ao.get('Radius', 0) > 0
@@ -114,6 +117,8 @@ def build(scene, data, folder, main_layer, point_layers, source=None, camera_eff
             node.label = light.name
             image = c.mix('ADD', 1.0, image, node.outputs['Image'])
 
+    for material in escenario_enfoque.items(data) if depth is not None else ():
+        image = escenario_enfoque.blur(c, image, depth, material, data, scene)
     if occlusion is not None:
         image = ambient_occlusion(c, image, occlusion, ao)
 
@@ -507,15 +512,20 @@ def build_improved(scene, exposure=0.0, bloom=0.08, vignette=0.18, look='suave',
     c = Comp(tree)
     n = tree.nodes
     out = n.new('NodeGroupOutput')
+    from . import escenario_enfoque
     main = scene.view_layers[0]
     camera_effects = camera_effects or {}
     dof = camera_effects.get('profundidad_campo')
     if dof:
         main.use_pass_z = True
+    if escenario_enfoque.items(data):
+        main.use_pass_z = True
     layers = n.new('CompositorNodeRLayers')
     layers.scene = scene
     layers.layer = main.name
     image = layers.outputs['Image']
+    for material in escenario_enfoque.items(data):
+        image = escenario_enfoque.blur(c, image, layers.outputs.get('Depth'), material, data, scene)
     image = c.mix('MULTIPLY', 1.0, image, 2.0 ** exposure)
     if bloom > 0:
         glare = n.new('CompositorNodeGlare'); glare.name = 'Bloom'

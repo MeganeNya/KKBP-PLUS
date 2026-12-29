@@ -19,16 +19,16 @@ It installs as `kkbp`, **in place of** the original KKBP. The two cannot be on a
 **Tools**
 - Characters chosen by picture, and several characters in one file.
 - **Edit character**: the sliders of the game's maker, inside Blender.
-- Live physics for hair, skirt and body, with collision against the body.
-- Face control with a library of expressions.
+- Live physics for hair, skirt and body: **No clipping**, which keeps clothes, hair and arms outside the body, or **As in CharaStudio**.
+- Face control with 150 faces ready to use, 30 emotions with five each, on any character. **Pictures with this character** takes the picture of each one with yours.
 - Styles for Cycles (needs the KKBridge add-on).
 
 ## Install
 
-1. Blender 4.5 or newer (made and tested on 5.2). Install and enable **MMD Tools**.
+1. Blender 5.2 or newer. Install and enable **MMD Tools**.
 2. Remove the original KKBP if you have it.
 3. Drag `kkbp-9.8.0.zip` into Blender.
 
 ## Credits
 
-Made by the KKBP developers; this fork only adds to their work. See [NOTICE.md](NOTICE.md). MIT License, the same as KKBP.
+Made by the KKBP developers; this fork only adds to their work. See [FORK_NOTICE.md](FORK_NOTICE.md). MIT License, the same as KKBP.

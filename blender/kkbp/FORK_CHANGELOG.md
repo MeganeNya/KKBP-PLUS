@@ -7,9 +7,12 @@ The best of the official KKBP 2026.12.21, added to what the fork already had.
 ### Added
 - Face board: controls on the face, a board beside the head and eleven emotions with a click. It works together with the face library.
 - «As in the game» → «Tights, eyes and outlines»: see-through cloth as dark as in the game, hard cut-outs without sorting errors, the layers of the eye in the game's order, no outline on eyes, brows and nose, tears in front of the face. What the outfit hides casts no shadow: it left dark patches on jackets.
+- 150 faces ready to use, without CharaStudio: 30 emotions with five each. They work on any character, and «Pictures with this character» takes their pictures with yours, in the background.
 - «Eyeshadow» slider, for characters exported with Studio Export 0.1.11.
 - «Own sun»: it lights only its character.
 - «Low poly in the viewport»: clothes and hair with fewer faces while you work; the render uses the full ones.
+- Two buttons for the live physics, in place of «Body collision». «No clipping» keeps clothes and hair outside the body, and plays slower. «As in CharaStudio» is exactly the physics of the game: lighter, but things can go through the body as they do there. What you choose is also for the next characters of the file, and can be chosen before there is one.
+- «The arms too», with «No clipping» (before, «Arms»): the arms rest on the body and its clothes. Off leaves them as the animation has them.
 
 ### Fixed
 - Open mouths that stayed shut in about half of the exports.
@@ -23,7 +26,7 @@ The best of the official KKBP 2026.12.21, added to what the fork already had.
 - Eyes with the opening of the game, with a control to open them wide.
 - Body mask per outfit that follows the outfit showing.
 - Repair of exports whose baked textures caught the scene behind.
-- Picture gallery, several characters per file, character sliders, live physics, body collision, face library, playback FPS.
+- Picture gallery, several characters per file, character sliders, live physics, «No clipping», face library, playback FPS.
 - «Outline while playing»: off, all but the hair, or full.
 - Import options stay free after an import: they are for the next character, and do not touch the ones in the scene.
 - The outline while playing is worked out several times faster.
@@ -33,8 +36,8 @@ The best of the official KKBP 2026.12.21, added to what the fork already had.
 - «Physics from another character»: its settings on another body, worked out for its size as the game does.
 
 ### Fixed
-- Body collision while an animation plays: a raised leg went through the skirt, although the still frame was right. The cloth between the bones of the skirt is now kept out too, also with the knees up or lying down.
-- Body collision, Arms: the forearm, the hand and the elbow rest on the body and its clothes instead of going through them, live, on a still pose and baked. The keyframes are not touched.
+- «No clipping» while an animation plays: a raised leg went through the skirt, although the still frame was right. The cloth between the bones of the skirt is now kept out too, also with the knees up or lying down.
+- «The arms too»: the forearm, the hand and the elbow rest on the body and its clothes instead of going through them, live, on a still pose and baked. The keyframes are not touched.
 - Face library: emotions in English, an "All" entry in pages of 12, and smaller buttons once the face control is ready. The look of a new character is "KKBP materials" by default.
 - Washed-out colours: the exports made in CharaStudio with Studio Export 0.1.9 or later come without the colour filter of the game's camera. It is put on at import, or with «As in the game» → «Colours».
 - Baking the physics again after changing the body used the measures of the old body.

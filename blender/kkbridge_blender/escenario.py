@@ -600,7 +600,7 @@ def add_pass(obj, count, material, number, tag):
     for slot_index, slot in enumerate(overlay.material_slots):
         slot.link = 'OBJECT'
         slot.material = material if slot_index == count - 1 else hidden_material(tag)
-    for key in ('kk_capa', 'kk_visible', 'kk_recibe_sombras', 'kk_sol_sombra'):
+    for key in ('kk_capa', 'kk_visible', 'kk_recibe_sombras', 'kk_sol_sombra', luz.CHANNELS):
         if key in obj:
             overlay[key] = obj[key]
     overlay['kk_pasada'] = number
@@ -662,6 +662,8 @@ class MaterialBuilder:
         self.map_fill = False
         self.clock_scene = None
         self.xukmi_light = False   # set per material by import_scenario: the main light reaches its object
+        self.more_lights = ()      # the lights after it that a shader with a pass for them adds, by number
+        self.shadow_channels = ()  # the suns whose shadows its object tells apart (escenario_luz.CHANNELS)
         self.xukmi_points = []     # and the point/spot lights xukmi's item shaders take as vertex lights
         self.lightmap = None       # index into data['lightmaps']['mapas'] of the object being built
 
@@ -2170,10 +2172,14 @@ def _build_scenario(context, folder, data, raw, mode, animation):
             obj[LIGHTMAP_OFFSET] = (st[2], st[3], 0.0)
         indices = tuple(i for i in builder.sources if luz.illuminates(data['luces'][i], layer))
         sun = escenario_xukmi.main_light(data, indices)
-        if (mode == 'original' and sun is not None and builder.sources[sun].data.use_shadow
+        more = luz.more_lights(data, obj, indices, sun) if mode == 'original' and shaders & set(luz.MORE_LIGHTS) else ()
+        suns = [i for i in (sun, *more) if i is not None and builder.sources[i].data.type == 'SUN']
+        if (mode == 'original' and any(builder.sources[i].data.use_shadow for i in suns)
                 and obj['kk_recibe_sombras'] and any(escenario_xukmi.kind(s) for s in shaders)
                 and all(shader_kind(s) not in ('standard', 'toon', 'mirror') for s in shaders)):
-            obj['kk_sol_sombra'] = sun
+            obj['kk_sol_sombra'] = suns[0]
+            if len(suns) > 1:
+                obj[luz.CHANNELS] = suns[:3]
         by_index[obj_index] = obj
         obj['kk_visible'] = 1.0 if obj_info.get('visible', True) else 0.0   # helpers: Timeline keys this
         if shaders & set(PROJECTORS):
@@ -2200,7 +2206,9 @@ def _build_scenario(context, folder, data, raw, mode, animation):
             receives = bool(toon and 'kk_sol_sombra' in obj) and receives_shadows(data['materiales'][i])
             baked = lightmap_index if kind == 'standard' else None   # Standard and the shaders drawn as it
             fill = mode == 'rtx' and obj_info['origen'] == 'map' and map_fill_emission(data['materiales'][i])
-            variant = (two_sided, selected, points, direct, receives, baked, fill)
+            added = more if data['materiales'][i]['shader'] in luz.MORE_LIGHTS else ()
+            channels = tuple(obj.get(luz.CHANNELS, ())) if receives else ()
+            variant = (two_sided, selected, points, direct, receives, baked, fill, added, channels)
             if (i, variant) not in materials:
                 builder.map_fill = fill
                 builder.lightmap = baked
@@ -2209,6 +2217,9 @@ def _build_scenario(context, folder, data, raw, mode, animation):
                 builder.xukmi_light = selected is not None
                 builder.xukmi_points = list(points)
                 builder.shadow_source = builder.sources.get(selected) if receives else None
+                if builder.shadow_source and not builder.shadow_source.data.use_shadow:     # only one of the others has it
+                    builder.shadow_source = None
+                builder.more_lights, builder.shadow_channels = added, channels
                 definition = data['materiales'][i]
                 material = builder.build(definition)
                 # Overlay cutouts (e.g. speed lines) are absent from Unity's
@@ -2364,6 +2375,9 @@ def _build_scenario(context, folder, data, raw, mode, animation):
         row['pendientes'] = sorted(row['pendientes'])
     root['kk_informe_materiales'] = json.dumps(report, ensure_ascii=False, sort_keys=True)
 
+    from . import escenario_enfoque
+    composited = {m['shader'] for m in escenario_enfoque.items(data)}
+    skipped_shaders -= composited
     map_info = data.get('mapa') or {}
     root['kk_paquete_mapa'] = map_info.get('paquete') or ''
     map_missing = (map_info.get('id', -1) >= 0 and
@@ -2371,7 +2385,7 @@ def _build_scenario(context, folder, data, raw, mode, animation):
                     any('its geometry was not loaded' in w or 'no cargó su geometría' in w
                         for w in data.get('avisos', []))))
     root['kk_mapa_ausente'] = map_missing
-    root['kk_efectos_compositor'] = ''
+    root['kk_efectos_compositor'] = ', '.join(sorted(composited))
     root['kk_objetos_exportados'] = len(data['objetos'])
     root['kk_objetos_importados'] = len(by_index)
     root['kk_efectos_omitidos'] = ', '.join(sorted(skipped_shaders))
@@ -2379,6 +2393,7 @@ def _build_scenario(context, folder, data, raw, mode, animation):
                           f"{sum(1 for i in data['luces'] if i['activa'])} lights on"
                           + (", map missing in Studio" if map_missing else '')
                           + (f", {len(missing)} missing texture(s)" if missing else '')
+                          + (f", {len(composited)} effect(s) in the compositor" if composited else '')
                           + (f", {mosaics} mosaic censor(s) removed" if mosaics else '')
                           + (f", {len(skipped_shaders)} screen effect(s) skipped" if skipped_shaders else '')
                           + (f", {len(generic)} shader(s) with general rules" if generic else '')

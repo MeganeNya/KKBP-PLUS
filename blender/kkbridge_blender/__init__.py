@@ -1089,7 +1089,7 @@ KKBRIDGE_PairSettings = pair_import.KKBRIDGE_PairSettings
 # reloaded module never keeps references to a stale one.
 for _module in ('rutas', 'game_bundle', 'game_program', 'camera_vmd', 'gallery', 'toma_kkbp', 'cara_kk', 'toma_otro', 'escena_kkbp', 'escenario', 'escenario_proyectores',
                 'escenario_luz', 'escenario_xukmi', 'game_shaders', 'escenario_koikatsu', 'escenario_atenuacion', 'escenario_mods',
-                'escenario_animacion', 'escenario_velos', 'escenario_post', 'escenario_rtx',
+                'escenario_animacion', 'escenario_velos', 'escenario_enfoque', 'escenario_post', 'escenario_rtx',
                 'personaje_color', 'personaje_pbr', 'personaje_anime', 'character_kkbp', 'character_showcase',
                 'character_reference', 'character_manual',
                 'escenario_ui', 'esqueleto_vmd', 'abrir_todo', 'drop'):

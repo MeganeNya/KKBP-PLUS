@@ -52,11 +52,12 @@ def reg_unreg(register_bool):
     from .extras.studio_motion import import_studio_motion, remove_studio_motion
     from .extras.studio_poses import build_studio_pose_library
     from .extras.studio_faces import add_face_control_op, remove_face_control_op, build_face_library, apply_face, face_page
+    from .extras.face_presets import take_face_pictures
     from .extras import studio_faces as faces_module
     from .extras.face_board import CLASSES as face_board_classes
     from .extras.studio_anim_previews import apply_animation_previews
     from .extras.studio_live import (apply_live_physics, stop_live_physics, bake_live_physics, unbake_live_physics,
-                                     toggle_body_collision, toggle_arm_collision)
+                                     physics_style, toggle_body_collision, toggle_arm_collision)
     from .extras.adapt_skeleton import AdaptItem, adapt_skeleton, remove_skeleton_adaptation
     from .extras.add_character import add_character, cancel_add_character
     from .extras.physics_transfer import take_physics, own_physics
@@ -114,6 +115,7 @@ def reg_unreg(register_bool):
         build_face_library,
         face_page,
         apply_face,
+        take_face_pictures,
         *face_board_classes,
         apply_animation_previews,
         apply_live_physics,
@@ -122,6 +124,7 @@ def reg_unreg(register_bool):
         unbake_live_physics,
         take_physics,
         own_physics,
+        physics_style,
         toggle_body_collision,
         toggle_arm_collision,
         AdaptItem,

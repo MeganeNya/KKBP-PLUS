@@ -844,6 +844,35 @@ class stop_live_physics(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class physics_style(bpy.types.Operator):
+    bl_idname = "kkbp.physics_style"
+    bl_label = "Physics"
+    bl_options = {"REGISTER", "UNDO"}
+    style: bpy.props.EnumProperty(items=(("CLEAN", "No clipping", ""), ("STUDIO", "As in CharaStudio", "")), options={"SKIP_SAVE"})
+
+    @classmethod
+    def description(cls, _context, properties):
+        if properties.style == "CLEAN":
+            return ("Clothes, hair and arms stay outside the body. It plays slower than the other one. "
+                    "Also for the next characters in this file")
+        return ("Exactly the physics of the game: lighter, but clothes and hair can go through the body as they do there. "
+                "Also for the next characters in this file")
+
+    def execute(self, context):
+        rig, scene, clean = context.object, context.scene, self.style == "CLEAN"
+        scene.kkbp.live_physics_collision = clean
+        if rig is None or not stop_live_physics.poll(context):
+            self.report({"INFO"}, "Chosen for the next characters")
+            return {"FINISHED"}
+        if bool(rig.get(body_collision.ENABLED)) != clean:
+            set_collision(scene, rig, clean)
+            reset_live(None)
+            scene.frame_set(scene.frame_current, subframe=scene.frame_subframe)
+        baked = ". Bake again to update the baked physics" if rig.get(BAKED) else ""
+        self.report({"INFO"}, ("No clipping" if clean else "Physics as in CharaStudio") + baked)
+        return {"FINISHED"}
+
+
 class toggle_body_collision(bpy.types.Operator):
     bl_idname = "kkbp.toggle_body_collision"
     bl_label = "Body collision"

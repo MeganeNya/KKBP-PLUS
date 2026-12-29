@@ -43,7 +43,7 @@ def set_eyes(context, rig, on):
         if folder is None:
             raise RuntimeError("its KKBP export was not found")
         names = {n for n in keys.key_blocks.keys() if n.startswith(studio_faces.EXTRA)}
-        extras = {n: row for n, row in studio_faces.library_extras(studio_faces.library_faces()).items() if n in names}
+        extras = {n: row for n, row in studio_faces.library_extras(studio_faces.all_faces()).items() if n in names}
         studio_faces_keys.clean_keys(rig, body, folder, extras)
     studio_faces_keys.rest_eyes(rig, on)
     if control:

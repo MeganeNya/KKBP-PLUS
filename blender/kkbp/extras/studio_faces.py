@@ -35,6 +35,7 @@ import bpy.utils.previews
 from mathutils import Vector
 
 from . import face_board
+from . import face_presets
 from . import studio_faces_keys as face_keys_module
 from .studio_faces_keys import EXTRA
 from .studio_motion import DEFAULT_GAME
@@ -373,6 +374,14 @@ def library_faces(library=DEFAULT_LIBRARY):
 _faces = {}
 
 
+def all_faces():
+    """The library and the faces that come with KKBP Plus."""
+    faces = library_faces()
+    if _faces.get('plain') != faces:
+        _faces.update(plain=faces, all=face_presets.with_presets(faces))
+    return _faces['all']
+
+
 def extra_key(face):
     """Shape key with what the face has beyond the expressions, or ''."""
     return EXTRA + face.get('key', face['name']) if face.get('extra') else ''
@@ -393,7 +402,7 @@ def add_face_control(context, rig, extras=None):
         note = 'Its KKBP export was not found, so its expressions stay as KKBP made them.'
     else:
         try:
-            face_keys_module.clean_keys(rig, body, folder, library_extras(library_faces()) if extras is None else extras)
+            face_keys_module.clean_keys(rig, body, folder, library_extras(all_faces()) if extras is None else extras)
         except Exception as error:
             note = f'Its expressions could not be corrected: {error}.'
     names = face_keys(rig, body)
@@ -765,7 +774,7 @@ class build_face_library(bpy.types.Operator):
             # The extras of this file: also on this character, so its actions can key them.
             sources = {entry['source'] for entry in entries}
             kept_faces = [face for face in library_faces(library) if face['source'] not in sources]
-            body, _count, note = add_face_control(context, rig, library_extras(entries + kept_faces))
+            body, _count, note = add_face_control(context, rig, library_extras(face_presets.with_presets(entries + kept_faces)))
             if note:
                 raise RuntimeError(note)
         except Exception as error:
@@ -907,11 +916,14 @@ _previews = None
 def thumbnail(face):
     """Icon of a face's picture, loaded once."""
     global _previews
-    if not face.get('preview'):
+    if face.get('preview'):
+        path = library_file().parent / face['preview']
+    elif face.get('preset'):
+        path = face_presets.picture(face)
+    else:
         return 0
     if _previews is None:
         _previews = bpy.utils.previews.new()
-    path = library_file().parent / face['preview']
     try:
         key = f'{path}:{path.stat().st_mtime_ns}'
         return (_previews[key] if key in _previews else _previews.load(key, str(path), 'IMAGE')).icon_id
@@ -965,7 +977,7 @@ class apply_face(bpy.types.Operator):
 
     def execute(self, context):
         rig = selected_rig(context)
-        face = next((f for f in library_faces() if f['name'] == self.face), None)
+        face = next((f for f in all_faces() if f['name'] == self.face), None)
         if face is None:
             self.report({'ERROR'}, f'The library does not have the face "{self.face}".')
             return {'CANCELLED'}
@@ -1001,8 +1013,8 @@ def emotion_order(name):
 def chosen_faces(emotion):
     """The faces of an emotion, or all of them in the order of the menu."""
     if emotion == ALL:
-        return sorted(library_faces(), key=lambda face: emotion_order(emotion_of(face)))
-    return [face for face in library_faces() if emotion_of(face) == emotion]
+        return sorted(all_faces(), key=lambda face: emotion_order(emotion_of(face)))
+    return [face for face in all_faces() if emotion_of(face) == emotion]
 
 
 def page_count(faces):
@@ -1011,7 +1023,7 @@ def page_count(faces):
 
 def family_items(_self, _context):
     global _families
-    faces = library_faces()
+    faces = all_faces()
     names = sorted({emotion_of(face) for face in faces}, key=emotion_order)
     _families = [(ALL, f'All ({len(faces)})', 'Every face, in pages')] + [(n, n, '') for n in names]
     return _families
@@ -1040,7 +1052,7 @@ def draw_panel(layout, context):
     box = layout.box()
     title = box.row()
     title.label(text='CharaStudio faces', icon='MONKEY')
-    rig, faces = selected_rig(context), library_faces()
+    rig, faces = selected_rig(context), all_faces()
     if not has_control(rig):
         row = box.row()
         row.enabled = rig is not None
@@ -1062,6 +1074,7 @@ def draw_panel(layout, context):
     icons.operator(remove_face_control_op.bl_idname, text='', icon='X', emboss=False)
     if not faces:
         return
+    face_presets.draw_button(box, icons, faces)
     wm = context.window_manager
     box.prop(wm, 'kkbp_emocion')
     chosen = chosen_faces(wm.kkbp_emocion)

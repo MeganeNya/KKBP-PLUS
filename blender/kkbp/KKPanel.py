@@ -36,13 +36,13 @@ class PlaceholderProperties(PropertyGroup):
         default=0, min=0, max=480)
 
     live_physics_collision: BoolProperty(
-        name='Body collision on new characters',
+        name='No clipping on new characters',
         description=('Live physics: keep clothes and hair outside the body. It is not part of the game; '
                      'off gives exactly the physics of CharaStudio'),
         default=True)
 
     live_physics_arms: BoolProperty(
-        name='Arms in the body collision of new characters',
+        name='The arms too on new characters',
         description=('Live physics: the arms rest on the body instead of going through it. Off leaves them '
                      'exactly as the animation has them'),
         default=True)
@@ -277,18 +277,18 @@ class EXTRAS_PT_panel(bpy.types.Panel):
         box.label(text='Default physics of the character', icon='PHYSICS')
         row = box.row(align=True)
         row.operator('kkbp.apply_live_physics', text='Live physics (KK_DynamicBoneData.json)')
-        if context.object and context.object.get('kkbp_live_physics'):
+        live = bool(context.object and context.object.get('kkbp_live_physics'))
+        if live:
             row.operator('kkbp.stop_live_physics', text='', icon='X')
-            collides = bool(context.object.get('kkbp_body_collision'))
-            row = box.row(align=True)
-            row.operator('kkbp.toggle_body_collision', text='Body collision (clothes and hair)', depress=collides,
-                         icon='CHECKBOX_HLT' if collides else 'CHECKBOX_DEHLT')
+        collides = bool(context.object.get('kkbp_body_collision')) if live else scene.live_physics_collision
+        row = box.row(align=True)
+        row.operator('kkbp.physics_style', text='No clipping', depress=collides).style = 'CLEAN'
+        row.operator('kkbp.physics_style', text='As in CharaStudio', depress=not collides).style = 'STUDIO'
+        if live:
             if collides:
                 arms = bool(context.object.get('kkbp_arm_collision'))
-                part = row.row(align=True)
-                part.ui_units_x = 4
-                part.operator('kkbp.toggle_arm_collision', text='Arms', depress=arms,
-                              icon='CHECKBOX_HLT' if arms else 'CHECKBOX_DEHLT')
+                box.operator('kkbp.toggle_arm_collision', text='The arms too', depress=arms,
+                             icon='CHECKBOX_HLT' if arms else 'CHECKBOX_DEHLT')
             box.prop(scene, 'live_physics_fast')
             box.prop(scene, 'live_physics_game_fps')
             row = box.row(align=True)
