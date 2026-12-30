@@ -17,6 +17,7 @@ The AppImage brings the parts inside, so it also installs without internet. MMD 
 | KKBP Plus | [The importer](characters.md), Click to Play, [Studio Export](studio-export.md), [Studio Motion](studio-motion.md) and Studio Poses |
 | KKBridge | [Whole scenes](../blender/kkbridge_blender/README.md), in Blender and in CharaStudio |
 | Poses, Animations, Loops | [The library](poses-and-animations.md) with what your game has |
+| Maps | [The maps](maps.md) of your game, as a library |
 | KK Sliders | [Sliders for characters of other games](../blender/kk_sliders/README.md) |
 | KK Print | [STL files for a 3D printer](../blender/kk_print/README.md) |
 | Studio Tools | [Partial Replace](partial-replace.md) and [Full Faces](full-faces.md) |

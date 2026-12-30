@@ -11,6 +11,8 @@
 - **Quaternius**, Universal Animation Library 2, CC0: the female mannequin in the pictures of KK Sliders, with other colours.
   https://quaternius.com/packs/universalanimationlibrary2.html
 
+The idea of a library of [maps](docs/maps.md) comes from the original KKBP, which had one until version 9.0. The code here is ours and it reads them in another way.
+
 What each file of `blender/kkbp` takes from whom is in [its notice](blender/kkbp/FORK_NOTICE.md).
 
 This is a fan project. It is not made or supported by the KKBP developers or by the makers of Koikatsu. It has no characters, models or program files of the game: you need your own copy.

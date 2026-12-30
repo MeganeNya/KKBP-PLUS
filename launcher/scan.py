@@ -1,4 +1,4 @@
-"""What Blender already has: the add-ons, and the poses and animations of its asset libraries.
+"""What Blender already has: the add-ons, and the poses, animations and maps of its asset libraries.
 
 blender -b --python scan.py -- RESULT.json CACHE.json ADD-ON,ADD-ON... [LIBRARY...]     (LIBRARY: folders Blender may not know yet)
 The .blend files are only read. The ones that did not change since the last time are taken from the cache.
@@ -11,11 +11,11 @@ import sys
 import addon_utils
 import bpy
 
-KINDS = ("Animations", "Poses")
+KINDS = ("Animations", "Poses", "Maps")
 
 
 def files():
-    """(kind, group, path) of the .blend files inside a folder called Animations or Poses of a library."""
+    """(kind, group, path) of the .blend files inside a folder called Animations, Poses or Maps of a library."""
     preferences = bpy.context.preferences.filepaths.asset_libraries
     seen = set()
     for root in [bpy.path.abspath(library.path) for library in preferences] + sys.argv[sys.argv.index("--") + 4:]:
@@ -48,7 +48,7 @@ def main():
         known = json.loads(cache.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         known = {}
-    now, found = {}, {"animations": {}, "poses": {}}
+    now, found = {}, {"animations": {}, "poses": {}, "maps": {}}
     everything = list(files())
     for number, (kind, group, path) in enumerate(everything, 1):
         state = os.stat(path)
@@ -56,7 +56,7 @@ def main():
         if not entry or entry[:2] != [state.st_mtime, state.st_size]:
             try:
                 with bpy.data.libraries.load(path, assets_only=True) as (source, _):
-                    entry = [state.st_mtime, state.st_size, list(source.actions)]
+                    entry = [state.st_mtime, state.st_size, list(source.collections if kind == "maps" else source.actions)]
             except OSError:
                 continue
             print(f"KKBPPLUS {number} {len(everything)}", flush=True)

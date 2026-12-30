@@ -316,7 +316,7 @@ class Inventory:
             process.wait()
             found = json.loads(result.read_text(encoding="utf-8"))
             result.unlink()
-            self.animations, self.poses_had = Had(found["animations"]), Had(found["poses"])
+            self.animations, self.poses_had, self.maps_had = Had(found["animations"]), Had(found["poses"]), Had(found["maps"])
             self.states = self.look_at_parts(found["addons"])
             self.poses = self.look_at_poses()
             self.data = True
@@ -347,21 +347,30 @@ class Inventory:
             folders.setdefault("" if name == "." else name, []).append((file.relative_to(root).as_posix(), pose_name(file)))
         return {folder: ([f for f, _ in items], self.poses_had.missing(folder, items)) for folder, items in folders.items()}
 
-    # The list of animations is only known with CharaStudio open: the one of the last time is kept.
+    def kept(self, kind, listed):
+        """The lists of animations and maps are only known with CharaStudio open: the one of the last time is kept."""
+        file = DATA / f"{kind}-{hashlib.sha256(str(self.game).encode()).hexdigest()[:12]}.json"
+        if listed is not None:
+            file.write_text(json.dumps(listed, ensure_ascii=False), encoding="utf-8")
+            return listed
+        try:
+            return json.loads(file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
 
-    @property
-    def kept(self):
-        return DATA / f"animations-{hashlib.sha256(str(self.game).encode()).hexdigest()[:12]}.json"
+    def maps(self, listed=None):
+        """[{key, name, count, missing: ids}] of the maps of the game, one by one."""
+        listed = self.kept("maps", listed)
+        if listed is None:
+            return None
+        missing = set(self.maps_had.missing("", listed))
+        return [{"key": str(number), "name": name, "count": 1, "missing": [number] if number in missing else []} for number, name, *_ in listed]
 
     def groups(self, listed=None):
         """[{key, name, count, missing: ids}] of the animations of the game."""
+        listed = self.kept("animations", listed)
         if listed is None:
-            try:
-                listed = json.loads(self.kept.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                return None
-        else:
-            self.kept.write_text(json.dumps(listed, ensure_ascii=False), encoding="utf-8")
+            return None
         return [{"key": g["key"], "name": g["name"], "count": len(g["items"]), "missing": self.animations.missing(g["name"], g["items"])} for g in listed]
 
     def view(self):
@@ -369,10 +378,11 @@ class Inventory:
             return {"ready": False, "progress": self.progress}
         if self.error:
             return {"ready": True, "error": self.error}
-        groups = self.groups()
+        def total(groups):
+            return groups and {"count": sum(g["count"] for g in groups), "missing": sum(len(g["missing"]) for g in groups)}
         return {"ready": True, "parts": self.states, "poses": {k: len(missing) for k, (_, missing) in self.poses.items()},
-                "in_blender": {"poses": self.poses_had.total, "animations": self.animations.total},
-                "animations": groups and {"count": sum(g["count"] for g in groups), "missing": sum(len(g["missing"]) for g in groups)}}
+                "in_blender": {"poses": self.poses_had.total, "animations": self.animations.total, "maps": self.maps_had.total},
+                "animations": total(self.groups()), "maps": total(self.maps())}
 
 
 # ---------------------------------------------------------------- the source of the downloads
@@ -428,21 +438,23 @@ class Work:
         self.game, self.blender = Path(choice["game"]), check_blender(choice["blender"])["path"]
         self.ticked = set(choice["parts"])
         self.update = choice.get("update", False)       # only what is there and old, whatever the boxes say
-        self.steps, self.groups, self.picked = [], None, threading.Event()
+        self.steps, self.groups, self.choosing, self.picked = [], None, "", threading.Event()
         self.error, self.finished, self.cancelled, self.notes = "", False, False, []
         self.backup = DATA / "backups" / time.strftime("%Y%m%d-%H%M%S")
         self.temp = DATA / "work"
         self.plan = [("download", "Download", self.download), ("blender", "Install in Blender", self.install_blender),
                      ("studio", "Install in Koikatsu", self.install_studio)]
-        if self.ticked & {"poses", "animations"}:
-            self.plan += [("record", "Poses and animations from CharaStudio", self.record), ("assets", "Create the assets in Blender", self.assets)]
+        if self.ticked & {"poses", "animations", "maps"}:
+            what = [word for word in ("poses", "animations", "maps") if word in self.ticked]
+            what = ", ".join(what[:-1]) + " and " + what[-1] if len(what) > 1 else what[0]
+            self.plan += [("record", f"{what.capitalize()} from CharaStudio", self.record), ("assets", "Create the assets in Blender", self.assets)]
         self.steps = [{"id": i, "name": n, "state": "waiting", "text": "", "done": 0, "total": 0} for i, n, _ in self.plan]
         self.now = self.steps[0]
         threading.Thread(target=self.run, daemon=True).start()
 
     def view(self):
         return {"steps": self.steps, "error": self.error, "finished": self.finished, "notes": self.notes,
-                "groups": self.groups if self.now["state"] == "choose" else None}
+                "groups": self.groups if self.now["state"] == "choose" else None, "choosing": self.choosing}
 
     def say(self, text="", done=0, total=0):
         self.now.update(text=text, done=done, total=total)
@@ -590,7 +602,7 @@ print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in 
                     self.say(target.name)
         self.say(count(new, "plugin") + " installed" if new else "Your plugins were already up to date" if mine else "Nothing to install here")
 
-    # -- the user's own poses and animations
+    # -- the user's own poses, animations and maps
 
     def in_game(self, path):
         """The path as the game sees it: Wine has the disk of Linux in Z:."""
@@ -600,15 +612,16 @@ print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in 
         poses = [file for folder in self.choice["poses"] for file in self.inventory.poses.get(folder, ((), ()))[1]] if "poses" in self.ticked else []
         if not poses and "poses" in self.ticked:
             self.notes.append("All those poses were already in Blender")
-        self.recorded = len(poses)
-        if not poses and "animations" not in self.ticked:
+        self.recorded, self.maps = len(poses), {}
+        if not poses and not self.ticked & {"animations", "maps"}:
             return self.say("Nothing new")
+        character = bool(poses) or "animations" in self.ticked
         self.job = self.game / "UserData" / "KKBP_Plus"
         shutil.rmtree(self.job, ignore_errors=True)
         self.job.mkdir(parents=True)
         self.before = set((self.game / "Export_PMX").glob("*"))
         (self.job / "job.json").write_text(json.dumps({
-            "card": self.in_game(self.choice["card"]), "poses": bool(poses), "animations": "animations" in self.ticked,
+            "card": self.in_game(self.choice["card"]) if character else "", "poses": bool(poses), "animations": "animations" in self.ticked, "maps": "maps" in self.ticked,
             "translate": True, "poseFiles": "|".join(poses), "fps": 30, "maxSeconds": 60}), encoding="utf-8")
         command = self.choice.get("studio_command", "").strip()
         if WINDOWS:
@@ -617,9 +630,9 @@ print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in 
             subprocess.Popen(command, shell=True, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         opening = "CharaStudio is opening. It takes a few minutes" if WINDOWS or command else "Open CharaStudio now: it will do the rest"
         names = {"starting": opening, "character": "Adding the character", "model": "Exporting the character for Blender",
-                 "poses": "Poses", "animations": "Animations"}
+                 "poses": "Poses", "animations": "Animations", "maps": "Maps"}
+        asked = {"choose": self.ask_animations, "choose maps": self.ask_maps}
         started = seen = time.monotonic()
-        answered = False
         state = {"phase": "starting", "done": 0, "total": 0, "text": ""}
         while True:
             if self.cancelled:
@@ -635,23 +648,8 @@ print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in 
                 raise Stop("Cancelled")
             if phase == "done":
                 break
-            if phase == "choose" and not answered:
-                if self.groups is None:
-                    groups = self.inventory.groups(json.loads((self.job / "groups.json").read_text(encoding="utf-8")))
-                    self.lacks = {g["key"]: g["missing"] for g in groups}
-                    self.groups = [{**g, "missing": len(g["missing"])} for g in groups]
-                    if not any(self.lacks.values()):
-                        self.notes.append("All the animations of your game were already in Blender")
-                        self.choice["groups"] = []
-                        self.picked.set()
-                self.now["state"] = "choose"
-                self.say("Tick the animations you want")
-                if self.picked.wait(0.5):
-                    only = [f"{key}/{number}" for key in self.choice["groups"] for number in self.lacks[key]]
-                    self.recorded += len(only)
-                    (self.job / "go.tmp").write_text(json.dumps({"groups": "|".join(self.choice["groups"]), "only": "|".join(only)}), encoding="utf-8")
-                    os.replace(self.job / "go.tmp", self.job / "go.json")
-                    self.now["state"], answered = "working", True
+            if phase in asked:
+                asked.pop(phase)()
                 seen = time.monotonic()
                 continue
             if state.get("done"):
@@ -663,47 +661,55 @@ print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in 
             elif time.monotonic() - seen > (600 if phase == "starting" else 20) and time.monotonic() - started > 60:
                 raise Stop("CharaStudio was closed before it finished")
             time.sleep(0.5)
-        new = [f for f in (self.game / "Export_PMX").glob("*_Studio_*") if f not in self.before]
-        if not new:
-            raise Stop("The character was not exported")
-        self.export = max(new, key=lambda f: f.stat().st_mtime)
+        if character:
+            new = [f for f in (self.game / "Export_PMX").glob("*_Studio_*") if f not in self.before]
+            if not new:
+                raise Stop("The character was not exported")
+            self.export = max(new, key=lambda f: f.stat().st_mtime)
         self.say("Ready")
 
+    def ask(self, kind, groups):
+        """Shows the page a list of the game and waits: {key: missing ids} of what the user ticks."""
+        lacks = {g["key"]: g["missing"] for g in groups if g["missing"]}
+        if not lacks:
+            self.notes.append(f"All the {kind} of your game were already in Blender")
+            return {}
+        self.picked.clear()
+        self.groups, self.choosing = [{**g, "missing": len(g["missing"])} for g in groups], kind
+        self.now["state"] = "choose"
+        while not self.picked.wait(0.5):
+            if self.cancelled:
+                (self.job / "cancel").touch()
+            self.say(f"Tick the {kind} you want")
+        self.now["state"], self.groups = "working", None
+        return {key: lacks[key] for key in self.choice["groups"] if key in lacks}
+
+    def answer(self, name, data):
+        (self.job / "go.tmp").write_text(json.dumps(data), encoding="utf-8")
+        os.replace(self.job / "go.tmp", self.job / name)        # CharaStudio never sees it half written
+
+    def ask_animations(self):
+        wanted = self.ask("animations", self.inventory.groups(json.loads((self.job / "groups.json").read_text(encoding="utf-8"))))
+        only = [f"{key}/{number}" for key, numbers in wanted.items() for number in numbers]
+        self.recorded += len(only)
+        self.answer("go.json", {"groups": "|".join(wanted), "only": "|".join(only)})
+
+    def ask_maps(self):
+        listed = json.loads((self.job / "maps.json").read_text(encoding="utf-8"))
+        wanted = self.ask("maps", self.inventory.maps(listed))
+        self.maps = {str(number): name for number, name, *_ in listed if str(number) in wanted}
+        self.answer("go-maps.json", {"maps": "|".join(self.maps)})
+
     def assets(self):
-        if not self.recorded:
+        if not self.recorded and not self.maps:
             if hasattr(self, "before"):
                 self.clean()
             return self.say("Nothing new")
-        tools = Path(self.kkbp) / "extras"
         library = Path(self.choice["library"]).expanduser()
-        self.say("Importing the character, about a minute")
-        (self.temp / "import.json").write_text("{}")
-        self.run_blender("-b", "-P", tools / "add_character_worker.py", "--", "import", self.export, self.temp / "import.json",
-                         self.temp / "rig.blend", self.temp / "rig.json")
-        try:
-            result = json.loads((self.temp / "rig.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            result = {"error": "Blender closed"}
-        if not result.get("ok"):
-            raise Stop("The character could not be imported: " + str(result.get("error", ""))[:300])
-        poses = self.job / "poses" / "poses.kkposes.json"
-        state = self.temp / "library-state.json"
-        (self.temp / "library.json").write_text(json.dumps({
-            "source": str(self.job), "poses": str(poses) if poses.is_file() else "", "export": str(self.export), "library": str(library),
-            "loops": "loops" in self.ticked, "state": str(state)}), encoding="utf-8")
-        with open(self.temp / "library.txt", "w") as log:
-            process = subprocess.Popen([self.blender, "-b", str(self.temp / "rig.blend"), "-P", str(tools / "studio_library_worker.py"), "--",
-                                        str(self.temp / "library.json")], stdout=log, stderr=log, **NO_WINDOW)
-            while process.poll() is None:
-                self.follow(state)
-                time.sleep(0.5)
-        last = self.follow(state)
-        if process.returncode or last.get("phase") != "library done":
-            errors = [line for line in (self.temp / "library.txt").read_text(encoding="utf-8", errors="replace").splitlines() if "Error" in line]
-            raise Stop("The assets could not be created: " + (last.get("text") or (errors or ["Blender closed"])[-1][:300]))
-        made = json.loads(last["text"])
-        self.notes.append(" and ".join(f"{v['assets']} new {k}" + (f" ({v['loops']} loops)" if v.get("loops") else "")
-                                       for k, v in made.items() if v["assets"]) + f" in {library}")
+        if self.recorded:
+            self.character_assets(library)
+        if self.maps:
+            self.map_assets(library)
         self.say("Adding the library to Blender")
         if running("blender"):
             self.notes.append(f"Blender is open, so the library was not added to it. In Preferences, File Paths, Asset Libraries, add {library}")
@@ -717,6 +723,64 @@ if not any(bpy.path.abspath(l.path).rstrip('/\\\\') == folder.rstrip('/\\\\') fo
 print('KKBPPLUS 1')""")
         self.clean()
         self.say("Ready")
+
+    def make_library(self, worker, settings, *before):
+        """Runs one of the add-ons' library workers and returns what it says at the end."""
+        state, log = self.temp / "library-state.json", self.temp / "library.txt"
+        state.unlink(missing_ok=True)
+        (self.temp / "library.json").write_text(json.dumps({**settings, "state": str(state)}), encoding="utf-8")
+        with open(log, "w") as out:
+            process = subprocess.Popen([self.blender, "-b", *map(str, before), "-P", str(worker), "--", str(self.temp / "library.json")],
+                                       stdout=out, stderr=out, **NO_WINDOW)
+            try:
+                while process.poll() is None:
+                    self.follow(state)
+                    time.sleep(0.5)
+            finally:
+                if process.poll() is None:      # cancelled
+                    process.terminate()
+                    process.wait()
+        last = self.follow(state)
+        if process.returncode or last.get("phase") != "library done":
+            errors = [line for line in log.read_text(encoding="utf-8", errors="replace").splitlines() if "Error" in line]
+            raise Stop("The assets could not be created: " + (last.get("text") or (errors or ["Blender closed"])[-1][:300]))
+        return json.loads(last["text"])
+
+    def map_assets(self, library):
+        done = json.loads((self.job / "maps" / "done.json").read_text(encoding="utf-8"))
+        failed = [f"{self.maps[str(number)]}: {why}" for number, why in done["bad"]]
+        good = {str(number): self.maps[str(number)] for number in done["good"]}
+        made = 0
+        if good:
+            tools = self.look().get("kkbridge_blender")
+            if not tools:
+                raise Stop("KKBridge is not in this Blender. Tick KKBridge")
+            self.say("Maps")
+            result = self.make_library(Path(tools) / "map_library.py", {"source": str(self.job / "maps"), "maps": good, "library": str(library)})
+            made, failed = result["made"], failed + result["failed"]
+        if made:
+            self.notes.append(f"{count(made, 'new map')} in {library}")
+        if failed:
+            self.notes.append(f"{count(len(failed), 'map')} could not be made: " + "; ".join(failed)[:400])
+
+    def character_assets(self, library):
+        tools = Path(self.kkbp) / "extras"
+        self.say("Importing the character, about a minute")
+        (self.temp / "import.json").write_text("{}")
+        self.run_blender("-b", "-P", tools / "add_character_worker.py", "--", "import", self.export, self.temp / "import.json",
+                         self.temp / "rig.blend", self.temp / "rig.json")
+        try:
+            result = json.loads((self.temp / "rig.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            result = {"error": "Blender closed"}
+        if not result.get("ok"):
+            raise Stop("The character could not be imported: " + str(result.get("error", ""))[:300])
+        poses = self.job / "poses" / "poses.kkposes.json"
+        made = self.make_library(tools / "studio_library_worker.py", {
+            "source": str(self.job), "poses": str(poses) if poses.is_file() else "", "export": str(self.export), "library": str(library),
+            "loops": "loops" in self.ticked}, self.temp / "rig.blend")
+        self.notes.append(" and ".join(f"{v['assets']} new {k}" + (f" ({v['loops']} loops)" if v.get("loops") else "")
+                                       for k, v in made.items() if v["assets"]) + f" in {library}")
 
     def follow(self, state):
         try:
@@ -852,9 +916,9 @@ class Page(BaseHTTPRequestHandler):
         for answer in (game, blender):
             if not answer["ok"]:
                 raise Stop(answer["text"])
+        if {"poses", "animations", "maps"} & set(asked["parts"]) and game["missing"]:
+            raise Stop("Your Koikatsu needs " + " and ".join(game["missing"]))
         if {"poses", "animations"} & set(asked["parts"]):
-            if game["missing"]:
-                raise Stop("Your Koikatsu needs " + " and ".join(game["missing"]))
             if not Path(asked.get("card") or "").is_file():
                 raise Stop("Choose the character for the pictures")
         save_settings(**{k: asked[k] for k in ("game", "blender", "library", "studio_command", "parts") if k in asked and not (k == "parts" and asked.get("update"))})

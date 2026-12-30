@@ -42,12 +42,12 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 <td width="25%" valign="top"><a href="docs/characters.md"><img src="docs/img/characters.jpg" alt="Characters"></a><br><b><a href="docs/characters.md">Characters</a></b><br>Your Koikatsu characters, chosen by picture, with joints, eyes and cloth like in the game and six looks for Cycles.</td>
 <td width="25%" valign="top"><a href="docs/faces.md"><img src="docs/img/faces.jpg" alt="150 faces"></a><br><b><a href="docs/faces.md">150 faces</a></b><br>Five faces for each of thirty emotions, with one click, and controls on the face to make your own.</td>
 <td width="25%" valign="top"><a href="docs/poses-and-animations.md"><img src="docs/img/poses.jpg" alt="Poses and animations"></a><br><b><a href="docs/poses-and-animations.md">Poses and animations</a></b><br>The ones of your own CharaStudio in the Asset Browser. Click to Play: one click, and the character moves.</td>
-<td width="25%" valign="top"><a href="docs/physics.md"><img src="docs/img/physics.svg" alt="Live physics"></a><br><b><a href="docs/physics.md">Live physics</a></b><br>Hair, skirt and body move while you play the animation, and the clothes stay outside the body.</td>
+<td width="25%" valign="top"><a href="docs/maps.md"><img src="docs/img/maps.jpg" alt="Maps"></a><br><b><a href="docs/maps.md">Maps</a></b><br>The maps of your own game in the Asset Browser. Drag one, and your character has a place to be.</td>
 </tr>
 <tr>
+<td width="25%" valign="top"><a href="docs/physics.md"><img src="docs/img/physics.svg" alt="Live physics"></a><br><b><a href="docs/physics.md">Live physics</a></b><br>Hair, skirt and body move while you play the animation, and the clothes stay outside the body.</td>
 <td width="50%" colspan="2" valign="top"><a href="docs/sliders.md"><img src="docs/img/sliders.jpg" alt="Sliders"></a><br><b><a href="docs/sliders.md">Sliders</a></b><br>The face and body sliders of Koikatsu's character maker inside Blender, with Vibrancy to move the whole body in one go. They work on <b>your Koikatsu characters</b>, clothes and hair included, and on <b>characters of other games</b>. If a part breaks, you fix it with a click.</td>
 <td width="25%" valign="top"><a href="blender/kk_print/README.md"><img src="docs/img/kk-print.jpg" alt="KK Print"></a><br><b><a href="blender/kk_print/README.md">KK Print</a></b><br>A character as closed STL files for a 3D printer, whole or in pieces, in any pose.</td>
-<td width="25%" valign="top"><a href="docs/launcher.md"><img src="docs/img/launcher.jpg" alt="Launcher"></a><br><b><a href="docs/launcher.md">Launcher</a></b><br>Tick what you want and it goes to its place, in Blender and in the game, with a backup of what was there.</td>
 </tr>
 </table>
 
@@ -69,6 +69,10 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 
 ## Install
 
+<a href="docs/launcher.md"><img src="docs/img/launcher.jpg" width="320" alt="The boxes of the launcher"></a>
+
+With the **[launcher](docs/launcher.md)** you tick what you want and it goes to its place, in Blender and in the game, with a backup of what was there.
+
 Everything is in the [latest release](../../releases/latest). Close CharaStudio and Blender first. The original KKBP and this one cannot be on at the same time.
 
 **Linux**
@@ -87,7 +91,7 @@ Everything is in the [latest release](../../releases/latest). Close CharaStudio 
 
 | Folder | What it is |
 |---|---|
-| `launcher/` | The window where you tick what you want. It installs the parts in your Blender and your game, and makes an asset library with the poses and animations of your own CharaStudio. |
+| `launcher/` | The window where you tick what you want. It installs the parts in your Blender and your game, and makes an asset library with the poses, animations and maps of your own CharaStudio. |
 | `blender/kkbp/` | The importer, a fork of [KKBP](https://gitgoon.dev/kkbp-dev/KKBP_Importer): characters chosen by picture, joints and eyes like in the game, live physics for hair, skirt and body, and controls for the face with 150 faces ready to use. |
 | `blender/kkbridge_blender/` | [KKBridge](blender/kkbridge_blender/README.md): whole CharaStudio scenes, with their characters, movement, physics, scenery, lights and camera. |
 | `blender/kk_sliders/` | KK Sliders: the face and body sliders of Koikatsu on characters of other games, with a way to fix by hand a part that breaks. |

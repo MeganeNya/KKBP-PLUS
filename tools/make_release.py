@@ -22,12 +22,12 @@ DIST = ROOT / "dist"
 # it again even if it is there; the others only bring it when it is missing or old.
 BLENDER = [("kkbp", "KKBP Plus", "kkbp", ["kkbp", "poses", "animations", "kkbridge"]),
            ("player", "Click to Play", "charastudio_click_play.py", ["kkbp"]),
-           ("bridge", "KKBridge", "kkbridge_blender", ["kkbridge"]),
+           ("bridge", "KKBridge", "kkbridge_blender", ["kkbridge", "maps"]),
            ("sliders", "KK Sliders", "kk_sliders", ["sliders"]),
            ("print", "KK Print", "kk_print", ["print"])]
 STUDIO = [("export", "Studio Export", "KKBP.StudioExport", "export", ["kkbp", "poses", "animations", "kkbridge"]),
-          ("motion", "Studio Motion", "KKBP.StudioMotion", "motion", ["kkbp", "kkbridge"]),
-          ("library", "Studio Poses", "KKBP.StudioPoses", "poses", ["kkbp", "poses", "animations", "sliders"]),
+          ("motion", "Studio Motion", "KKBP.StudioMotion", "motion", ["kkbp", "kkbridge", "maps"]),
+          ("library", "Studio Poses", "KKBP.StudioPoses", "poses", ["kkbp", "poses", "animations", "sliders", "maps"]),
           ("bridge_studio", "KKBridge for CharaStudio", "KKBridge/KKBridge", "bridge", ["kkbridge"]),
           ("replace", "Partial Replace", "KKBP.ReemplazoParcial", "partial-replace", ["studio"]),
           ("faces", "Full Faces", "KKBP.CarasCompletas", "full-faces", ["studio"])]

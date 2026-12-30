@@ -23,8 +23,8 @@ public sealed partial class StudioPoses
     [Serializable]
     sealed class Job
     {
-        public string card = "";
-        public bool poses = true, animations = true, translate = true;
+        public string card = "";            // empty: no character, only the maps
+        public bool poses = true, animations = true, translate = true, maps = false;
         public string poseFolders = "";     // inside UserData/Studio/pose, separated by |; empty = all
         public string poseFiles = "";       // the same with files: only these (the ones Blender does not have yet)
         public int fps = 30, maxSeconds = 60;
@@ -90,25 +90,28 @@ public sealed partial class StudioPoses
         while (Studio.Studio.Instance == null || Singleton<Studio.Info>.Instance == null || !Singleton<Studio.Info>.Instance.isLoadList) yield return null;
         yield return new WaitForSeconds(2f);
 
-        State("character", 0, 0, "Adding the character");
         Studio.OCIChar chara = null;
-        try
+        if (job.card.Length > 0)
         {
-            chara = job.card.Replace('\\', '/').ToLower().Contains("/male/") ? (Studio.OCIChar)Studio.AddObjectMale.Add(job.card) : Studio.AddObjectFemale.Add(job.card);
+            State("character", 0, 0, "Adding the character");
+            try
+            {
+                chara = job.card.Replace('\\', '/').ToLower().Contains("/male/") ? (Studio.OCIChar)Studio.AddObjectMale.Add(job.card) : Studio.AddObjectFemale.Add(job.card);
+            }
+            catch (Exception e) { error = "The character could not be loaded: " + e.Message; }
+            if (error == null && chara == null) error = "The character could not be loaded: " + job.card;
+            if (error != null) { State("error", 0, 0, error); yield break; }
+            for (int i = 0; i < 30; i++) yield return null;
+
+            State("model", 0, 0, "Exporting the character for Blender");
+            IEnumerator export = null;
+            try { export = ModelExport(chara.charInfo); }
+            catch (Exception e) { error = e.Message; }
+            if (error != null) { State("error", 0, 0, error); yield break; }
+            yield return StartCoroutine(export);
         }
-        catch (Exception e) { error = "The character could not be loaded: " + e.Message; }
-        if (error == null && chara == null) error = "The character could not be loaded: " + job.card;
-        if (error != null) { State("error", 0, 0, error); yield break; }
-        for (int i = 0; i < 30; i++) yield return null;
 
-        State("model", 0, 0, "Exporting the character for Blender");
-        IEnumerator export = null;
-        try { export = ModelExport(chara.charInfo); }
-        catch (Exception e) { error = e.Message; }
-        if (error != null) { State("error", 0, 0, error); yield break; }
-        yield return StartCoroutine(export);
-
-        if (job.poses && !Cancelled)
+        if (job.poses && chara != null && !Cancelled)
         {
             _poseFolders = job.poseFolders.Length == 0 ? null : new HashSet<string>(job.poseFolders.Split('|'));
             _poseFiles = job.poseFiles.Length == 0 ? null : new HashSet<string>(job.poseFiles.Split('|'));
@@ -117,17 +120,18 @@ public sealed partial class StudioPoses
             yield return StartCoroutine(Export());
             _poseJob = false;
         }
-        if (job.animations && !Cancelled)
+        // Both lists are answered first, and then everything is recorded without anybody in front of it.
+        List<AnimeGroup> groups = null;
+        List<KeyValuePair<int, string>> maps = null;
+        if (job.animations && chara != null && !Cancelled)
         {
-            var groups = AnimeGroups(job.translate);
+            groups = AnimeGroups(job.translate);
             WriteGroups(groups, job.translate);
-            string go = JobPath("go.json");
             State("choose", 0, 0, "Tick the animations in the launcher");
-            while (!File.Exists(go) && !Cancelled) yield return new WaitForSeconds(0.5f);
-            yield return new WaitForSeconds(0.2f);
+            yield return StartCoroutine(Answered("go.json"));
             if (!Cancelled)
             {
-                var answer = JsonUtility.FromJson<Go>(File.ReadAllText(go));
+                var answer = JsonUtility.FromJson<Go>(File.ReadAllText(JobPath("go.json")));
                 var ticked = new HashSet<string>(answer.groups.Split('|'));
                 groups = groups.Where(g => ticked.Contains(g.Key)).ToList();
                 if (answer.only.Length > 0)
@@ -135,12 +139,34 @@ public sealed partial class StudioPoses
                     var only = new HashSet<string>(answer.only.Split('|'));
                     foreach (var g in groups) g.items = g.items.Where(i => only.Contains(g.Key + "/" + i.Key)).ToList();
                 }
-                yield return StartCoroutine(ExportAnimations(chara, groups.Where(g => g.items.Count > 0).ToList(), job));
             }
         }
+        if (job.maps && !Cancelled)
+        {
+            try { Type type; SceneryExport(out type); }
+            catch (Exception e) { error = e.Message; }
+            if (error != null) { State("error", 0, 0, error); yield break; }
+            maps = Maps(job.translate);
+            WriteMaps(maps);
+            State("choose maps", 0, 0, "Tick the maps in the launcher");
+            yield return StartCoroutine(Answered("go-maps.json"));
+            if (!Cancelled)
+            {
+                var ticked = new HashSet<string>(JsonUtility.FromJson<GoMaps>(File.ReadAllText(JobPath("go-maps.json"))).maps.Split('|'));
+                maps = maps.Where(m => ticked.Contains(m.Key.ToString())).ToList();
+            }
+        }
+        if (groups != null && !Cancelled) yield return StartCoroutine(ExportAnimations(chara, groups.Where(g => g.items.Count > 0).ToList(), job));
+        if (maps != null && maps.Count > 0 && !Cancelled) yield return StartCoroutine(ExportMaps(maps));
         State(Cancelled ? "cancelled" : "done", 1, 1, "");
         yield return new WaitForSeconds(1f);
         Singleton<Manager.Scene>.Instance.GameEnd(false);
+    }
+
+    static IEnumerator Answered(string file)
+    {
+        while (!File.Exists(JobPath(file)) && !Cancelled) yield return new WaitForSeconds(0.5f);
+        yield return new WaitForSeconds(0.2f);
     }
 
     // The export of KKBP Studio Export: Blender needs the rig of a character to put the poses on.

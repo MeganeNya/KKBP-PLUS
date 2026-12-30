@@ -100,6 +100,7 @@ button.channel:focus-visible { outline: none; }
 
 /* character */
 #character.screen { display: grid; grid-template-columns: 1.45fr 1fr; gap: 24px; }
+#character.screen.alone { grid-template-columns: minmax(0, 620px); justify-content: center; align-content: center; }
 .box { padding: 20px 22px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .box > header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
 .search { width: 210px; min-width: 0; flex-shrink: 1; padding: 7px 16px; border-radius: 99px; border: 2px solid rgba(110,167,232,.4); background: rgba(4,16,42,.55); font-size: 15px; user-select: text; }
@@ -194,6 +195,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
     <g id="i-poses" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="31" cy="11" r="6"/><path d="M31 21l-1 16M31 24l10-3 5-12M31 24l-11 5 6 9M30 37l10 9-3 13M30 37l-8 22"/></g>
     <g id="i-animations" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="41" cy="11" r="6"/><path d="M37 21l-6 16M36 24l8 9 10-4M36 23l-13 2-5 9M31 37l12 6-2 15M31 37l-7 11H12"/><path d="M4 18h9M2 27h7M4 57h8" opacity=".55"/></g>
     <g id="i-loops" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 30a21 21 0 0137-12l5 6M53 34a21 21 0 01-37 12l-5-6"/><path d="M53 12v12H41M11 52V40h12"/></g>
+    <g id="i-maps" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 54h52M11 54V29l15-12 15 12v25M21 54V41h10v13M41 54h12V37l-12-8"/><circle cx="49" cy="14" r="6"/></g>
     <g id="i-mcp" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="11" width="50" height="42" rx="9"/><path d="M18 25l9 7-9 7M33 40h13"/></g>
     <g id="i-kkbridge" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 45h54M19 13v41M45 13v41M5 34Q15 31 19 15Q32 47 45 15Q49 31 59 34M32 34v11"/></g>
     <g id="i-sliders" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h25M46 15h11M7 32h7M28 32h29M7 49h21M42 49h15"/><circle cx="39" cy="15" r="6.5"/><circle cx="21" cy="32" r="6.5"/><circle cx="35" cy="49" r="6.5"/></g>
@@ -244,7 +246,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
   </section>
 
   <section class="screen" id="character">
-    <article class="panel box">
+    <article class="panel box" id="card-box">
       <header><h2>Character for the pictures</h2><input class="search" id="card-search" placeholder="Search" aria-label="Search a character"></header>
       <div class="cards scroll" id="cards"></div>
     </article>
@@ -274,7 +276,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
       <ul class="notes" id="notes"></ul>
     </article>
     <article class="panel stage picker" id="picker" hidden>
-      <header><h2>Animations in your game</h2><input class="search" id="group-search" placeholder="Search" aria-label="Search animations"></header>
+      <header><h2 id="group-title"></h2><input class="search" id="group-search" placeholder="Search" aria-label="Search the list"></header>
       <div class="rows scroll" id="group-rows"></div>
       <header><p class="soft small" id="group-count"></p><div class="both"><button class="pill slim" id="groups-all">All</button><button class="pill slim" id="groups-none">None</button></div></header>
     </article>
@@ -313,6 +315,7 @@ const TILES = [
   { id: "poses", name: "Poses", about: "The poses saved in your CharaStudio, as assets in Blender with a picture of each one." },
   { id: "animations", name: "Animations", about: "The animations of your own game, as assets in Blender. You choose which ones later." },
   { id: "loops", name: "Loops", needs: "animations", about: "Animations that repeat are marked, so they go on without a jump. Needs Animations." },
+  { id: "maps", name: "Maps", about: "The maps of your own game, mods too, as assets in Blender to put behind any character. You choose which ones later. For a whole scene as you made it, use KKBridge." },
   { id: "sliders", name: "KK Sliders", about: "Koikatsu's face and body sliders for characters of other games, and a way to fix by hand a part that breaks." },
   { id: "mocap", name: "KK Mocap", about: "Drop a .bvh recording on a KKBP character and they move like it. Brings KKBP Plus too." },
   { id: "flat", name: "Flat 2D", about: "Takes the perspective off a character's head, so it looks drawn." },
@@ -320,8 +323,8 @@ const TILES = [
   { id: "studio", name: "Studio Tools", about: "Two helpers for CharaStudio: change only the hair, face, body or clothes of a character, and saved faces that keep every detail." },
   { id: "mcp", name: "MCP", about: "For advanced users: lets an AI assistant control CharaStudio. Leave it off if you do not know what it is." },
 ];
-const LIBRARY = ["poses", "animations", "loops"];     // made from the user's game, not downloaded
-const FIRST = ["kkbp", ...LIBRARY];                   // ticked from the beginning
+const LIBRARY = ["poses", "animations", "loops", "maps"];     // made from the user's game, not downloaded
+const FIRST = ["kkbp", "poses", "animations", "loops"];        // ticked from the beginning
 let PARTS = TILES;
 const S = { step: "welcome", start: null, game: "", gameInfo: null, blender: "", blenders: [], ticked: new Set(), cards: [], cardsOf: "", card: "",
             poses: new Set(), library: "", studio: "", work: null, groups: null, groupTicks: new Set(), found: null, touched: false };
@@ -370,7 +373,7 @@ function offerUpdate() {    // once, when what is installed has been looked at
 }
 
 /* ---------------------------------------------------------------- steps */
-const wantsStudio = () => S.ticked.has("poses") || S.ticked.has("animations");
+const wantsCard = () => S.ticked.has("poses") || S.ticked.has("animations"), wantsStudio = () => wantsCard() || S.ticked.has("maps");
 const steps = () => ["welcome", "folders", "parts", ...(wantsStudio() ? ["character"] : []), "install"];
 const TITLES = { folders: "Where is everything?", parts: "What to install", character: "Your library" };
 
@@ -381,10 +384,10 @@ function blocked() {
   }
   if (S.step === "parts") {
     if (!S.ticked.size) return "Tick at least one";
-    if (wantsStudio() && S.gameInfo.missing.length) return `Poses and animations need ${S.gameInfo.missing.join(" and ")} in your Koikatsu`;
+    if (wantsStudio() && S.gameInfo.missing.length) return `${wantsCard() ? "Poses and animations" : "Maps"} need ${S.gameInfo.missing.join(" and ")} in your Koikatsu`;
   }
   if (S.step === "character") {
-    if (!S.card) return "Choose a character";
+    if (wantsCard() && !S.card) return "Choose a character";
     if (S.ticked.has("poses") && !S.poses.size) return "Tick a pose folder";
   }
   return "";
@@ -396,7 +399,7 @@ function hint() {
     if (!S.found?.ready) return `Looking at what you already have ${S.found?.progress ?? ""}`;
     return download() ? "Download: " + megabytes(download()) : "Nothing to download";
   }
-  if (S.step === "character") return `${S.cards.find(c => c.path === S.card)?.name ?? "This character"} will be in the picture of each asset`;
+  if (S.step === "character") return !wantsCard() ? "You choose the maps when CharaStudio is open" : `${S.cards.find(c => c.path === S.card)?.name ?? "This character"} will be in the picture of each asset`;
   return "";
 }
 const there = id => ["same", "linked"].includes(S.found?.parts?.[id]);
@@ -432,6 +435,7 @@ function lacks(id) {      // whether there is something to do for a box
   if (!S.found?.parts) return true;
   if (id === "poses") return S.gameInfo.poses.some(p => p.missing);
   if (id === "animations" || id === "loops") return S.found.animations?.missing !== 0;
+  if (id === "maps") return S.found.maps?.missing !== 0;
   return S.start.downloads.some(d => d.for[0] === id && !there(d.id));
 }
 function outdated(id) {   // it is all there, and some of it is from another version
@@ -446,8 +450,8 @@ function status(id) {     // [what the box says, whether it is all there]
     const poses = S.gameInfo?.poses ?? [], count = poses.reduce((sum, p) => sum + p.count, 0);
     return S.found?.parts && count ? some(count, poses.reduce((sum, p) => sum + p.missing, 0)) : ["From your game"];
   }
-  if (id === "animations") {
-    const list = S.found?.animations, had = S.found?.in_blender?.animations;
+  if (id === "animations" || id === "maps") {
+    const list = S.found?.[id], had = S.found?.in_blender?.[id];
     return list ? some(list.count, list.missing) : had ? [`${number(had)} in Blender`] : ["From your game"];
   }
   if (!lacks(id)) return [S.ticked.has(id) ? "Installed · install again" : "Installed", true];
@@ -611,7 +615,7 @@ function paintParts() {
 }
 function about(part) {
   if (part.id === "poses" && !lacks("poses")) return "Every pose of your CharaStudio is already in Blender. To make one again, delete it from the library first.";
-  if (part.id === "animations" && S.found?.animations) return "Only the ones Blender does not have are made. The count is from the last time: tick it if you have added mods since then.";
+  if ((part.id === "animations" || part.id === "maps") && S.found?.[part.id]) return (part.id === "maps" ? "The maps of your own game, to put behind any character. For a whole scene as you made it, use KKBridge. " : "") + "Only the ones Blender does not have are made. The count is from the last time: tick it if you have added mods since then.";
   return part.about;
 }
 
@@ -624,6 +628,8 @@ function pictures(on) {     // the ones that have not arrived must not make the 
 }
 async function loadCards() {
   $("pose-box").hidden = !S.ticked.has("poses");
+  $("card-box").hidden = !wantsCard();
+  $("character").classList.toggle("alone", !wantsCard());
   $("studio-box").hidden = S.start.windows;
   if (S.cardsOf === S.game) return pictures(true);
   S.cardsOf = S.game;
@@ -658,7 +664,7 @@ function rows(box, list, ticks, changed) {
     const row = el("button", "row");
     const count = item.count.toLocaleString("en"), missing = item.missing.toLocaleString("en");
     row.append(tick(), el("span", "name", item.name), el("span", item.missing ? "soft small" : "good small",
-      !item.missing ? "in Blender" : item.missing === item.count ? count : `${missing} new of ${count}`));
+      !item.missing ? "in Blender" : list === S.groups && S.choosing === "maps" ? "" : item.missing === item.count ? count : `${missing} new of ${count}`));
     row.disabled = !item.missing;
     row.setAttribute("aria-pressed", ticks.has(item.key));
     row.onclick = () => {
@@ -713,6 +719,7 @@ function follow() {
 }
 function whereItIs() {
   if (S.updating) return "Open Blender or CharaStudio again to use the new versions.";
+  if (S.ticked.has("maps") && !wantsCard()) return "In Blender, open an Asset Browser and choose the library KKBP Plus: drag a map to your scene, and press Alt G to put it in its place.";
   if (S.ticked.has("kkbp") || wantsStudio()) return "Open Blender and press N in the 3D view: KKBP is one of the tabs.";
   if (S.start.downloads.some(d => d.where === "blender" && S.ticked.has(d.for[0]))) return "Open Blender and press N in the 3D view: each one has its own tab.";
   return "Open CharaStudio to use it.";
@@ -725,7 +732,8 @@ function refreshWork() {
     row.append(dot, el("span", "", s.name));
     return row;
   }));
-  if (work.groups && !S.groups) { S.groups = [...work.groups].sort((a, b) => !a.missing - !b.missing); drawGroups(); }
+  if (work.groups && S.groups && work.choosing !== S.choosing) S.groups = null;      // the animations were answered: now the maps
+  if (work.groups && !S.groups) { S.choosing = work.choosing; S.groupTicks = new Set(); $("group-search").value = ""; $("group-title").textContent = S.choosing === "maps" ? "Maps in your game" : "Animations in your game"; S.groups = [...work.groups].sort((a, b) => !a.missing - !b.missing); drawGroups(); }
   if (!work.groups && S.groups && !S.sending) S.groups = null;
   $("picker").hidden = !S.groups;
   $("stage").hidden = !!S.groups;
@@ -739,7 +747,7 @@ function refreshWork() {
   $("stage-text").textContent = work.error ? (work.error === "Cancelled" ? "What was already installed stays." : work.error) : work.finished ? whereItIs() : now?.text ?? "";
   $("notes").replaceChildren(...(work.finished ? work.notes : []).map(n => { const li = el("li", "state good"); li.textContent = n; return li; }));
   if (S.step !== "install") return;
-  $("title").textContent = S.groups ? "Choose the animations" : work.finished ? "Done" : work.error ? "Stopped" : "Installing";
+  $("title").textContent = S.groups ? `Choose the ${S.choosing}` : work.finished ? "Done" : work.error ? "Stopped" : "Installing";
   $("hint").style.color = "";
   $("hint").textContent = S.groups ? `${S.groups.reduce((sum, g) => sum + g.count - g.missing, 0).toLocaleString("en")} are already in Blender` : working() ? "You can use the computer meanwhile" : "";
   button("back", working() ? "Stop" : "Back", true, !work.finished);
@@ -747,8 +755,8 @@ function refreshWork() {
   else button("next", work.finished ? "Finish" : "Try again", true, !working());
 }
 function countGroups() {
-  const total = S.groups.filter(g => S.groupTicks.has(g.key)).reduce((sum, g) => sum + g.missing, 0), minutes = Math.ceil(total * .16 / 60) + 1;
-  $("group-count").textContent = total ? `${many(total, "new animation")} · around ${minutes < 90 ? many(minutes, "minute") : many(Math.round(minutes / 60), "hour")}` : "Nothing ticked yet";
+  const total = S.groups.filter(g => S.groupTicks.has(g.key)).reduce((sum, g) => sum + g.missing, 0), maps = S.choosing === "maps", minutes = Math.ceil(total * (maps ? 25 : .16) / 60) + 1;
+  $("group-count").textContent = total ? `${many(total, maps ? "new map" : "new animation")} · around ${minutes < 90 ? many(minutes, "minute") : many(Math.round(minutes / 60), "hour")}${maps ? ` and ${total < 17 ? total * 60 + " MB" : (total * .06).toFixed(1) + " GB"} of disk` : ""}` : "Nothing ticked yet";
   $("next").disabled = !total;
 }
 function drawGroups() {
