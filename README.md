@@ -10,6 +10,12 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 
 *A CharaStudio scene opened with KKBridge, with the Showcase look.*
 
+### In motion
+
+<a href="blender/kkbridge_blender/README.md#in-motion"><img src="docs/img/kkbridge-animation.webp" width="100%" alt="The same animation in CharaStudio and in Blender: the face, the hair, the skirt and the scenery move the same"></a>
+
+*The same animation in both programs: the face, the hair, the skirt with its ribbons and the scenery. Nothing was animated by hand in Blender.*
+
 <table>
 <tr>
 <td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#as-in-charastudio"><img src="docs/img/kkbridge-same.jpg" alt="As in CharaStudio"></a><br><b><a href="blender/kkbridge_blender/README.md#as-in-charastudio">As in CharaStudio</a></b><br>The same picture, half from each program. The materials, the lights and the camera effects are rebuilt in Blender from your own copy of the game.</td>

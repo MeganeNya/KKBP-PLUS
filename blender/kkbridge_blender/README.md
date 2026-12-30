@@ -29,10 +29,22 @@ There is a button for each part too, always with pictures:
 
 **F12 view** shows in the 3D view the same picture that the render gives.
 
+## In motion
+
+![The same animation in CharaStudio and in Blender](../../docs/img/kkbridge-animation.webp)
+
+Left, CharaStudio. Right, Blender, after **Open all** and without touching anything:
+
+| What moves | Where it comes from |
+|---|---|
+| Body and face | The pose, the expression, the blink and the mouth of every frame |
+| Hair, skirt and ribbons | The game's own physics, recorded while EXPORT ALL played the animation |
+| The scenery | Every item that Timeline moves, turns or scales, and also the lights, the colours and the camera |
+
 ## What comes with each character
 
 - The exact pose of the game on every frame, without passing through another skeleton.
-- The face as it was: expressions, KKPE's sliders, gaze, blush and special eyes.
+- The face as it was: expressions, KKPE's sliders, gaze, blush, comic eyes, and the stars and hearts inside the iris.
 - The hair, the skirt and the body as they moved in CharaStudio, with its real physics. You can also turn on [live physics](../../docs/physics.md) instead.
 - The outfit it was wearing and the items in its hands.
 
@@ -46,11 +58,11 @@ There is a button for each part too, always with pictures:
 | **Enhanced** | The same scene with Blender's own light, in EEVEE |
 | **Cycles** | Ray tracing, with the six looks below |
 
-It is not the same pixel by pixel: soft shadows, blur and overlapping lights are close, not equal.
+It is not the same pixel by pixel: soft shadows, blur and overlapping lights are close, not equal. The eyebrows show over the fringe, as in the game.
 
 ## Six looks for Cycles
 
-![The same character with five of the looks](../../docs/img/kkbridge-looks-large.jpg)
+![The same character with the six looks](../../docs/img/kkbridge-looks-large.jpg)
 
 | Look | What it is |
 |---|---|

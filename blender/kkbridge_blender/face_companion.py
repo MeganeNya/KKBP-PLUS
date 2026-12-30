@@ -416,9 +416,10 @@ def _varies(values):
 def apply_materials(rig, data, snapshot=None):
     """Animate calibrated iris UVs on own material copies, and report gaps.
 
-    Only known KKBP UV Scale inputs are changed. Arbitrary Unity shader values
+    Only the coordinates of KKBP's iris picture are changed. Arbitrary Unity shader values
     cannot be guessed safely; changing unsupported channels is reported.
     """
+    from . import character_face
     snapshot = snapshot or snapshot_materials(rig)
     mesh_slots = [(obj, slot) for obj in _meshes(rig) for slot in obj.material_slots if slot.material]
     used, animated = set(), 0
@@ -476,14 +477,12 @@ def apply_materials(rig, data, snapshot=None):
                                 except (ValueError, KeyError):
                                     continue
                                 target.id = obj.data.shape_keys
-            if supported:
-                mapping = tree.nodes.get('UV Scale')
-                if mapping is None or mapping.type != 'MAPPING' or mapping.vector_type != 'POINT':
-                    _report(data, 'unsupportedMaterials', source_name + ': has no UV Scale of type POINT')
-                    continue
-                if any(abs(v) > 1e-6 for v in mapping.inputs['Rotation'].default_value):
-                    _report(data, 'unsupportedMaterials', source_name + ': rotated base UVs')
-                    continue
+            mapping = character_face.gaze_mapping(tree) if supported else None
+            if supported and mapping is None:
+                _report(data, 'unsupportedMaterials', source_name + ': no picture of the iris to move')
+            elif supported and any(abs(v) > 1e-6 for v in mapping.inputs['Rotation'].default_value):
+                _report(data, 'unsupportedMaterials', source_name + ': rotated base UVs')
+            elif supported:
                 # T_base(D(u)) = T_sample(u). Exported iris images/UVs already
                 # include their static T_base, so apply its inverse explicitly.
                 if tree.animation_data and tree.animation_data.action:
@@ -507,7 +506,9 @@ def apply_materials(rig, data, snapshot=None):
                     mapping.inputs['Scale'].keyframe_insert('default_value', frame=frame)
                 _set_linear(tree.animation_data.action, tree.animation_data.action_slot)
                 animated += 1
-            elif main_varies:
+            if meta.get('role') == 'iris' and any(data.get('_eye_drawings') or ()):
+                character_face.animate_kkbp(tree, data, data['_eye_drawings'])
+            if not supported and main_varies:
                 _report(data, 'unsupportedMaterials', source_name + ': animated UVs without iris calibration')
         for category in ('floats', 'colors'):
             properties = set().union(*(row.get(category, {}).keys() for _, row in rows))

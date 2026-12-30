@@ -19,7 +19,7 @@ import bpy
 from bpy_extras.io_utils import ImportHelper
 from mathutils import Matrix, Quaternion, Vector
 
-from . import MAP, face_companion, gallery, raw_face
+from . import MAP, character_face, face_companion, gallery, raw_face
 from .native_face import sample as sample_native
 
 CONSTRAINT = 'KKBridge toma'
@@ -453,6 +453,7 @@ def remove_take(context, rig, state=None):
         scene.frame_set(current)
     for key in (STATE, PROP):
         rig.pop(key, None)
+    character_face.still(rig)
     context.view_layer.update()
 
 
@@ -562,6 +563,7 @@ def apply_take(context, rig, take_path, reference_path):
         snapshot = face_companion.snapshot_materials(rig)
         state['materials'] = [[obj.name, [m.name if m else None for m in materials]]
                               for obj, materials in snapshot['slots']]
+        data['_eye_drawings'] = character_face.eye_drawings(reference.parent)
         face_companion.apply_materials(rig, data, snapshot)
         state['created_materials'] = [m.name for m in snapshot['created']]
         for obj in rig_meshes(rig):
@@ -581,6 +583,7 @@ def apply_take(context, rig, take_path, reference_path):
                             'scale': round(scale, 4), 'missing': missing}
         rig[STATE] = json.dumps(state, ensure_ascii=False)
         rig[EXPORT] = str(reference)  # remembered for the next take, also after "Remove take"
+        character_face.animate(rig)   # when it already has Studio's materials
         scene.frame_set(0)
         return state['summary']
     except Exception:

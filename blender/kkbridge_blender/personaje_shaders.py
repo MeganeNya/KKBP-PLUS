@@ -20,7 +20,7 @@ from pathlib import Path
 import bpy
 import numpy as np
 
-from . import escenario, escenario_luz as luz, escenario_xukmi, escenario_koikatsu, game_shaders, personaje_contorno as contorno
+from . import character_face, escenario, escenario_luz as luz, escenario_xukmi, escenario_koikatsu, game_shaders, personaje_contorno as contorno
 
 DUMP = 'materiales.json'
 KKBP = 'kk_kkbp_slot_'           # + slot index, on the object: the KKBP material that slot had
@@ -150,7 +150,8 @@ def retarget_uv(material):
 
 
 def meshes_of(rig):
-    return [o for o in rig.children_recursive if o.type == 'MESH' and NORMALS_OF not in o]
+    return [o for o in rig.children_recursive if o.type == 'MESH' and NORMALS_OF not in o
+            and character_face.OVER not in o]
 
 
 def normals_group():
@@ -378,6 +379,8 @@ def apply(scene, rig, dump_folder, root, export_dir):
     merged['materiales'], merged['texturas'] = dump['materiales'], dump['texturas']
     builder = escenario.MaterialBuilder(dump_folder, merged, 'original', root.name)
     builder.sources = scenario_lights(root, data)
+    builder.eye_drawings = character_face.drawing_files(export_dir)
+    character_face.remove_over(rig)
     paths = kkbp_paths(export_dir)
 
     position = rig.matrix_world.translation
@@ -455,6 +458,7 @@ def apply(scene, rig, dump_folder, root, export_dir):
                 new[STUDIO] = str(dump_folder)
                 new[INDEX], new[RECEIVES] = i, receives
                 built[i, receives] = new
+            built[i, receives][character_face.RENDERER] = tail(smr_path).rsplit('/', 1)[-1]
             obj[KKBP + str(slot.slot_index)] = material
             slot.material = built[i, receives]
             replaced += 1
@@ -465,6 +469,11 @@ def apply(scene, rig, dump_folder, root, export_dir):
             notes.append(f'{obj.name}: {stacked} repeated transparent faces, stacked as in Unity')
     # every mesh with a Studio material, also from an earlier apply: sync_light_layers redoes the links
     touched = [o for o in meshes_of(rig) if any(k.startswith(KKBP) for k in o.keys())]
+    try:
+        character_face.animate(rig)
+        touched += character_face.over_fringe(rig, assigned, shown)
+    except Exception as error:   # the eyes stay still or the eyebrows behind the fringe
+        notes.append(f'Studio face: {error}')
     # The scenario import drives only the light groups that existed then: a light that reaches
     # characters alone (Directional Chara) gets its group here, with the material that uses it.
     for index, light in builder.sources.items():
@@ -614,6 +623,7 @@ def show_alternates(scene, shown):
 
 def restore(rig):
     """Put the KKBP materials back (leaving Original mode), and KKBP's outline and normals."""
+    character_face.remove_over(rig)
     contorno.restore(rig)
     restore_normals(rig)
     count = 0

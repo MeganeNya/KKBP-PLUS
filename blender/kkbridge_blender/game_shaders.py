@@ -10,7 +10,7 @@ A program works on Unity's axes and with the point at the origin, looking along 
 import math
 from functools import lru_cache
 
-from . import escenario_xukmi as xk
+from . import character_face, escenario_xukmi as xk
 from .escenario import NO_TILING, UNITY_TO_BLENDER, UV_SETS, linear_color, tiling
 from .escenario_luz import MORE_LIGHTS
 from .rutas import game_folder
@@ -573,6 +573,9 @@ class Material(xk.Inputs):
         self.settings = xk.settings(builder.data)
         self.maths, self.sources, self.made = Maths(), {}, {}
         self.lit = bool(builder.xukmi_light)
+        # the iris of a character: the take moves its pictures and shows the drawings inside it (character_face)
+        self.eye = hasattr(builder, "eye_drawings") and character_face.is_iris(info)
+        self.drawings = builder.eye_drawings if self.eye else {}
         self.L, self.light_color, self.light_on = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0
         if self.lit:
             light = g.n.new("ShaderNodeGroup")
@@ -694,6 +697,8 @@ class Material(xk.Inputs):
                         return socket
                     return self.lanes("point", name, node, 0.0)[lane]
                 return float(value[lane])
+            if name == "_exppower" and self.drawings:
+                return 1.0 if lane == 0 else 0.0
             if kind in ("Float", "Range"):
                 return self.animated(name, float(info["valores"].get(name, default))) if lane == 0 else 0.0
             if kind == "Vector":
@@ -702,7 +707,10 @@ class Material(xk.Inputs):
             if name == "_RampG_ST":                 # ramp_group does it
                 return (1.0, 1.0, 0.0, 0.0)[lane]
             entry = tiling(info, name[:-3])
-            return float((*entry["escala"], *entry["desplazamiento"])[lane])
+            value = float((*entry["escala"], *entry["desplazamiento"])[lane])
+            if self.eye and name[:-3] in character_face.IRIS_TEXTURES and name[:-3] in info["texturas"]:
+                return self.number(f"{name}.{lane}", lambda _: character_face.gaze_node(self.g, name[:-3], lane, value))
+            return value
         if name in ("_ambientshadowG", "_ambientshadow", "_LineColorG"):
             return float((self.settings.get(name) or (0.0, 0.0, 0.0, 0.0))[lane])
         if name in ("_linewidthG", "_FaceNormalG", "_FaceShadowG"):
@@ -780,6 +788,8 @@ class Material(xk.Inputs):
             ramp = self.number(key, lambda w: self.ramp(w.scalar(uv[0])), 0.0, 1.0)
             ramp.args = (key, uv[0])                # what has to be written first
             return [ramp] * 4
+        if name == "_expression" and self.drawings:
+            return self.drawing(key, uv)
         entry = self.info["texturas"].get(name)
         kind = self.props.get(name, ("Texture", "white"))[1]
         if entry is None:
@@ -802,6 +812,26 @@ class Material(xk.Inputs):
             formula.args = (formula.args[0], *(formula.args[1:2] or ("0",)), *uv)
         if kind == "bump":                          # Unity keeps x in the alpha; the exported picture has it in the red
             return [1.0, colour[1], 1.0, colour[0]]
+        return [*colour, alpha]
+
+
+    def drawing(self, key, uv):
+        """The drawings of the eye patterns as one picture: the one that is shown now, or nothing."""
+        drawn = self.info["texturas"].get("_expression")
+        now = self.builder.data["texturas"][drawn["textura"]]["nombre"] if drawn else ""
+
+        def make(writer):
+            colour = alpha = None
+            for picture, part, weight in character_face.drawing_nodes(self.g, self.material, self.drawings, writer.vector([uv[0], uv[1], None]), now):
+                picture = self.g.v("SCALE", picture, scale=weight)
+                colour = picture if colour is None else self.g.add(colour, picture)
+                alpha = part if alpha is None else self.g.f("ADD", alpha, part)
+            self.made[key + " alpha socket"] = alpha
+            return colour
+        colour = self.lanes("texture", key, make, 0.0, 1.0)
+        alpha = self.maths.make("value", self.once(key + " alpha", lambda w: (self.sources[key](w), self.made[key + " alpha socket"])[1]), low=0.0, high=1.0)
+        for formula in (*colour, alpha):            # its coordinates have to be written first
+            formula.args = (formula.args[0], *(formula.args[1:2] or ("0",)), *uv)
         return [*colour, alpha]
 
 
