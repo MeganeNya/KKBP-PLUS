@@ -16,7 +16,7 @@ The add-on is `blender/kkbp`, a fork of [KKBP](https://gitgoon.dev/kkbp-dev/KKBP
 
 - **As in the game.** Elbows, knees and shoulders keep their volume when they bend, the eyes open as much as they should, the skin hides under the outfit that is showing, and tights, eyes and outlines look like the ones of the game. Each thing has its button, and new characters bring them on.
 - **Looks for Cycles.** Showcase, Reference, Anime, Artist, PBR and Manual, next to KKBP's own materials. They need the [KKBridge](../blender/kkbridge_blender/README.md) add-on.
-- **[Edit character](edit-character.md)**, **[150 faces](faces.md)** and **[live physics](physics.md)**.
+- **[Sliders](sliders.md)** for the face and the body, **[150 faces](faces.md)** and **[live physics](physics.md)**.
 - **Imports that used to fail**: cards without a name, clothes made only of invisible parts, and exports with the scene photographed inside the textures.
 - **For slow scenes**: the outline while playing can be off, without the hair or full, and the clothes and hair can have fewer faces while you work.
 

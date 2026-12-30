@@ -8,6 +8,8 @@
 - **KKShadersPlus**, copyright © 2021 xukmi, MIT License: `escenario_xukmi.py` and the outline of `blender/kkbridge_blender` follow its source. https://github.com/xukmi/KKShadersPlus
 - **Mono**'s `I18N` libraries, MIT License: they go in the release next to KKBridge, which needs them for Japanese text.
 - **Nunito**, the font of the launcher, SIL Open Font License: `launcher/Nunito-OFL.txt`.
+- **Quaternius**, Universal Animation Library 2, CC0: the female mannequin in the pictures of KK Sliders, with other colours.
+  https://quaternius.com/packs/universalanimationlibrary2.html
 
 What each file of `blender/kkbp` takes from whom is in [its notice](blender/kkbp/FORK_NOTICE.md).
 

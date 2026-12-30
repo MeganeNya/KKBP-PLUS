@@ -1,7 +1,15 @@
 # KK Sliders
 
-The face and body sliders of Koikatsu's character maker, on any character. Blender 5.2 or newer. Panel: 3D View > Sidebar (N)
-> **KK Sliders**. It needs your Koikatsu once: install the Studio plugins with KKBP Plus
+![Vibrancy from 0 to 100 on a mannequin, from the front and from behind](../../docs/img/kk-sliders-vibrancy.webp)
+
+*Vibrancy, from 0 to 100, on a mannequin with the skeleton of a game character, not of Koikatsu. One slider moves bust, butt,
+waist, hips, thighs and height. It is the free
+[female mannequin of Quaternius](https://quaternius.com/packs/universalanimationlibrary2.html), so you can try it on the same one.*
+
+**[All about the sliders](../../docs/sliders.md)**: on Koikatsu characters and on the ones of other games, with a picture of the 501.
+
+The face and body sliders of Koikatsu's character maker, on any character. Blender 5.2 or newer. Panel:
+**3D View > Sidebar (N) > KK Sliders**. It needs your Koikatsu once: install the Studio plugins with KKBP Plus
 and open CharaStudio; after that it works on its own in every file.
 
 Characters imported with KKBP already have their sliders, with the values of their card, in **KKBP > Edit character**.
@@ -15,6 +23,10 @@ Characters imported with KKBP already have their sliders, with the values of the
 - **Advanced**: all the sliders of the maker for the face and the body, and the ones that the KKABMX mod adds, by sections.
 
 ## Fix by hand (1.1.0)
+
+![A tail and two forearms that break, and how they are corrected with two clicks](../../docs/img/kk-sliders-fix.webp)
+
+*This tail and these forearms break because nothing in the skeleton says what they are. Two clicks correct them.*
 
 Some characters have bones that hang from the wrong place, and a part stretches or breaks when the sliders move. The usual
 cases are found alone: tails, and arms and legs whose name says what they are. For the rest there is **Fix by hand**, at the
@@ -37,7 +49,8 @@ selected bones** adds exactly the bones that are selected. The list is saved in 
 - A character linked from another file has to be made local first.
 
 The clothes follow the body, and thick ones (coats, boots, armour) keep their thickness. The hidden ones and the bones of the rig are fitted a moment after releasing the slider. Blink, jaw
-and the other expressions keep working. Nipples, genitals, skirt, iris and physics are only for characters of the game.
+and the other expressions keep working. The nipple sliders are estimated from the surface of the bust. Genitals, skirt, iris
+and physics are only for characters of the game.
 
 ## How it works
 

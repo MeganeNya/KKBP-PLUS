@@ -21,7 +21,7 @@ If you already have some of them in Blender, it only makes what is missing. The 
 
 | Part | What it does |
 |---|---|
-| Studio Poses, `KKBP.StudioPoses.dll` | Records the poses, faces and animations in CharaStudio. It also writes, next to each export, what [Edit character](edit-character.md), the [faces](faces.md) and the [physics](physics.md) need to know of the game, and the average body that [KK Sliders](../blender/kk_sliders/README.md) uses |
+| Studio Poses, `KKBP.StudioPoses.dll` | Records the poses, faces and animations in CharaStudio. It also writes, next to each export, what the [sliders](sliders.md), the [faces](faces.md) and the [physics](physics.md) need to know of the game, and the average body that [KK Sliders](../blender/kk_sliders/README.md) uses |
 | `blender/kkbp` | Makes the library |
 | `blender/charastudio_click_play.py` | Click to Play |
 

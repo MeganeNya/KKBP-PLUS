@@ -40,13 +40,12 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 <table>
 <tr>
 <td width="25%" valign="top"><a href="docs/characters.md"><img src="docs/img/characters.jpg" alt="Characters"></a><br><b><a href="docs/characters.md">Characters</a></b><br>Your Koikatsu characters, chosen by picture, with joints, eyes and cloth like in the game and six looks for Cycles.</td>
-<td width="25%" valign="top"><a href="docs/edit-character.md"><img src="docs/img/edit-character.jpg" alt="Edit character"></a><br><b><a href="docs/edit-character.md">Edit character</a></b><br>The sliders of the character maker inside Blender: face, body and the ones of KKABMX. Clothes and hair follow.</td>
 <td width="25%" valign="top"><a href="docs/faces.md"><img src="docs/img/faces.jpg" alt="150 faces"></a><br><b><a href="docs/faces.md">150 faces</a></b><br>Five faces for each of thirty emotions, with one click, and controls on the face to make your own.</td>
 <td width="25%" valign="top"><a href="docs/poses-and-animations.md"><img src="docs/img/poses.jpg" alt="Poses and animations"></a><br><b><a href="docs/poses-and-animations.md">Poses and animations</a></b><br>The ones of your own CharaStudio in the Asset Browser. Click to Play: one click, and the character moves.</td>
+<td width="25%" valign="top"><a href="docs/physics.md"><img src="docs/img/physics.svg" alt="Live physics"></a><br><b><a href="docs/physics.md">Live physics</a></b><br>Hair, skirt and body move while you play the animation, and the clothes stay outside the body.</td>
 </tr>
 <tr>
-<td width="25%" valign="top"><a href="docs/physics.md"><img src="docs/img/physics.svg" alt="Live physics"></a><br><b><a href="docs/physics.md">Live physics</a></b><br>Hair, skirt and body move while you play the animation, and the clothes stay outside the body.</td>
-<td width="25%" valign="top"><a href="blender/kk_sliders/README.md"><img src="docs/img/kk-sliders.svg" alt="KK Sliders"></a><br><b><a href="blender/kk_sliders/README.md">KK Sliders</a></b><br>Koikatsu's face and body sliders on characters of other games. If a part breaks, you fix it with a click.</td>
+<td width="50%" colspan="2" valign="top"><a href="docs/sliders.md"><img src="docs/img/sliders.jpg" alt="Sliders"></a><br><b><a href="docs/sliders.md">Sliders</a></b><br>The face and body sliders of Koikatsu's character maker inside Blender, with Vibrancy to move the whole body in one go. They work on <b>your Koikatsu characters</b>, clothes and hair included, and on <b>characters of other games</b>. If a part breaks, you fix it with a click.</td>
 <td width="25%" valign="top"><a href="blender/kk_print/README.md"><img src="docs/img/kk-print.jpg" alt="KK Print"></a><br><b><a href="blender/kk_print/README.md">KK Print</a></b><br>A character as closed STL files for a 3D printer, whole or in pieces, in any pose.</td>
 <td width="25%" valign="top"><a href="docs/launcher.md"><img src="docs/img/launcher.jpg" alt="Launcher"></a><br><b><a href="docs/launcher.md">Launcher</a></b><br>Tick what you want and it goes to its place, in Blender and in the game, with a backup of what was there.</td>
 </tr>
