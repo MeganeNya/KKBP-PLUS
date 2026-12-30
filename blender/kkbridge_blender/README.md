@@ -31,9 +31,19 @@ There is a button for each part too, always with pictures:
 
 ## In motion
 
-![The same animation in CharaStudio and in Blender](../../docs/img/kkbridge-animation.webp)
+![The same animation in CharaStudio, in Blender in Original mode and in Blender with Showcase](../../docs/img/kkbridge-animation.webp)
 
-Left, CharaStudio. Right, Blender, after **Open all** and without touching anything:
+| | |
+|---|---|
+| **CharaStudio** | The animation as the game draws it |
+| **Blender, Original** | The same picture in EEVEE. For a scene that has to look like the game |
+| **Blender, Showcase** | The same movement in Cycles, with real light: soft shadows of the sun and the rainbow on the clouds, volume in the hair and the dress, and the background out of focus |
+
+Both come out of **Open all** as they are, without touching anything. Showcase in large:
+
+![The animation with the Showcase look](../../docs/img/kkbridge-showcase.webp)
+
+What moves, in the three:
 
 | What moves | Where it comes from |
 |---|---|
@@ -71,9 +81,19 @@ It is not the same pixel by pixel: soft shadows, blur and overlapping lights are
 | **Anime** | Drawn skin, hair, clothes and eyes, with CharaStudio's black ink. The closest to the game |
 | **Artist** | Anime with a thin highlight drawn in the hair and strong rims |
 | **PBR** | Physical materials without outline, for your own light |
-| **Manual** | Yours: the material of each part, the lamps and the finish, saved with a name |
+| **[Manual](../../docs/manual-look.md)** | Yours: the material of each part, the lamps and the finish, saved with a name |
 
 They also work on a character imported only with KKBP. The lights are placed from the camera: after moving it, press **Apply style** again.
+
+### Make your own look
+
+![Four looks made with Manual](../../docs/img/manual-looks.jpg)
+
+1. Choose **Manual**, and in **Start from another style** the look that is closest to what you want.
+2. Change the parts, the lamps and the picture.
+3. Press **Save** and give it a name. It stays in the menu **My looks**, in every file.
+
+**[Every setting of Manual, and how to save and share your looks](../../docs/manual-look.md)**
 
 ## Drag and drop
 

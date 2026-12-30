@@ -271,7 +271,7 @@ def draw(layout, settings):
     """The settings, below the row of styles and in KKBP's popover."""
     row = layout.row(align=True)
     row.menu(KKBRIDGE_MT_manual_looks.__name__, text=KKBRIDGE_MT_manual_looks.bl_label)
-    row.operator(KKBRIDGE_OT_manual_save.bl_idname, text='', icon='ADD')
+    row.operator(KKBRIDGE_OT_manual_save.bl_idname, text='Save', icon='ADD')
     row.operator(KKBRIDGE_OT_manual_save.bl_idname, text='', icon='REMOVE').remove_active = True
     layout.operator_menu_enum(KKBRIDGE_OT_manual_start.bl_idname, 'style', text='Start from another style')
     layout.row(align=True).prop(settings, 'tab', expand=True)

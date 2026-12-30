@@ -12,14 +12,14 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 
 ### In motion
 
-<a href="blender/kkbridge_blender/README.md#in-motion"><img src="docs/img/kkbridge-animation.webp" width="100%" alt="The same animation in CharaStudio and in Blender: the face, the hair, the skirt and the scenery move the same"></a>
+<a href="blender/kkbridge_blender/README.md#in-motion"><img src="docs/img/kkbridge-animation.webp" width="100%" alt="The same animation in CharaStudio, in Blender as in CharaStudio, and in Blender with the Showcase look"></a>
 
-*The same animation in both programs: the face, the hair, the skirt with its ribbons and the scenery. Nothing was animated by hand in Blender.*
+*The same animation three times: CharaStudio, Blender in Original mode, which copies it, and Blender with **Showcase**, which gives it real light. The face, the hair, the skirt with its ribbons and the scenery move the same. Nothing was animated or lit by hand in Blender.*
 
 <table>
 <tr>
 <td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#as-in-charastudio"><img src="docs/img/kkbridge-same.jpg" alt="As in CharaStudio"></a><br><b><a href="blender/kkbridge_blender/README.md#as-in-charastudio">As in CharaStudio</a></b><br>The same picture, half from each program. The materials, the lights and the camera effects are rebuilt in Blender from your own copy of the game.</td>
-<td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#six-looks-for-cycles"><img src="docs/img/kkbridge-looks.jpg" alt="Six looks for Cycles"></a><br><b><a href="blender/kkbridge_blender/README.md#six-looks-for-cycles">Six looks for Cycles</a></b><br>Showcase, Reference, Anime, Artist, PBR and Manual: yours, part by part, saved with a name.</td>
+<td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#six-looks-for-cycles"><img src="docs/img/kkbridge-looks.jpg" alt="Six looks for Cycles"></a><br><b><a href="blender/kkbridge_blender/README.md#six-looks-for-cycles">Six looks for Cycles</a></b><br>Showcase, Reference, Anime, Artist, PBR and <a href="docs/manual-look.md">Manual</a>: make your own look, part by part, and save it with a name.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#a-whole-scene"><img src="docs/img/kkbridge-scene.jpg" alt="The whole scene"></a><br><b><a href="blender/kkbridge_blender/README.md#a-whole-scene">The whole scene</a></b><br>Map, items, lights, sky, glow, particles and the camera, with its movement and its focus.</td>
