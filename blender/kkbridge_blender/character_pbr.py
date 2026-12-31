@@ -126,8 +126,39 @@ def facial_alpha(tree, texture, kind):
     return mask.outputs['Alpha']
 
 
-def pbr_material(material, kind, sources=None, repair=(False, False, False)):
-    """repair: character_colour's verdict on its bake (wrong colour, lost transparency, opaque source)."""
+def relief(nodes, links, texture):
+    """The normal of one of the game's maps, as a colour for the Normal Map node. Unity keeps x in the alpha and y in the
+    green, which the file has with gamma, and the third one has to be worked out."""
+    image = texture.image
+    if image.colorspace_settings.name != 'sRGB' or image.alpha_mode != 'CHANNEL_PACKED':
+        texture.image = image.copy()                    # the KKBP material uses the other one
+        texture.image.colorspace_settings.name, texture.image.alpha_mode = 'sRGB', 'CHANNEL_PACKED'
+    split, join = nodes.new('ShaderNodeSeparateColor'), nodes.new('ShaderNodeCombineColor')
+    links.new(texture.outputs['Color'], split.inputs[0])
+
+    def math(operation, first, second, third=None):
+        node = nodes.new('ShaderNodeMath')
+        node.operation = operation
+        for socket, value in zip(node.inputs, (first, second, third)):
+            if hasattr(value, 'is_output'):
+                links.new(value, socket)
+            elif value is not None:
+                socket.default_value = value
+        return node.outputs[0]
+    x, y = texture.outputs['Alpha'], split.outputs[1]
+    left = 1.
+    for side in x, y:
+        side = math('MULTIPLY_ADD', side, 2., -1.)
+        left = math('SUBTRACT', left, math('MULTIPLY', side, side))
+    z = math('MULTIPLY_ADD', math('SQRT', math('MAXIMUM', left, 0.), None), .5, .5)
+    for socket, value in zip(join.inputs, (x, y, z)):
+        links.new(value, socket)
+    return join.outputs[0]
+
+
+def pbr_material(material, kind, sources=None, repair=(False, False, False), unity_relief=False):
+    """repair: character_colour's verdict on its bake (wrong colour, lost transparency, opaque source). unity_relief: read
+    the normal map as the game does; without it, as the styles were designed with."""
     from . import studio_scenery, character_colour as color, character_shaders as ps
     tree = material.node_tree
     light, mask, normal = image_node(tree, '_light'), image_node(tree, '_am.png'), image_node(tree, '_nmp_cnv.png')
@@ -266,13 +297,13 @@ def pbr_material(material, kind, sources=None, repair=(False, False, False)):
         (bsdf.inputs.get('Anisotropic') or bsdf.inputs['Anisotropic IOR Level']).default_value = .68 if cycles else .45
     if normal is not None and kind != 'decal':
         normal_node = nodes[normal.name]
-        if normal_node.image.colorspace_settings.name != 'Non-Color':
+        if not unity_relief and normal_node.image.colorspace_settings.name != 'Non-Color':
             # Avoid changing the source material when it shares an image datablock.
             normal_node.image = normal_node.image.copy()
             normal_node.image.colorspace_settings.name = 'Non-Color'
         mapper = nodes.new('ShaderNodeNormalMap')
         mapper.inputs['Strength'].default_value = .35 if cycles and kind == 'skin' else .6
-        links.new(normal_node.outputs['Color'], mapper.inputs['Color'])
+        links.new(relief(nodes, links, normal_node) if unity_relief else normal_node.outputs['Color'], mapper.inputs['Color'])
         links.new(mapper.outputs['Normal'], bsdf.inputs['Normal'])
     studio_scenery.arrange(new.node_tree)
     return new
@@ -305,7 +336,7 @@ def original_material(material):
 ANIME = 'kk_anime'   # on a restyled copy (character_toon): never the PBR one
 
 
-def to_pbr(meshes):
+def to_pbr(meshes, unity_relief=False):
     from . import character_shaders as ps, character_colour
     converted, sources, copies, repairs = {}, {}, {}, {}
     known_kinds = {}
@@ -345,7 +376,7 @@ def to_pbr(meshes):
             if material not in converted:
                 converted[material] = copies.get(material) or pbr_material(
                     material, known_kinds.get(material) or material_kind(material, obj), sources[rig],
-                    repairs[rig].get(material, (False, False, False)))
+                    repairs[rig].get(material, (False, False, False)), unity_relief)
             material.use_fake_user = True
             slot.material = converted[material]
             changed = True

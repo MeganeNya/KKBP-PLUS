@@ -1024,7 +1024,7 @@ def characters(context, wanted=None):
 class KKBRIDGE_OT_character_anime(bpy.types.Operator):
     bl_idname = 'kkbridge.character_anime'
     bl_label = 'Apply style'
-    bl_description = ('Gives the characters the style chosen above, for Cycles. '
+    bl_description = ('Gives the characters the look chosen above and shows the scene in Cycles. '
                       'On the selected characters, or all of them if none is selected. '
                       'The light is oriented with the camera: press it again if you move it')
     bl_options = {'REGISTER', 'UNDO'}

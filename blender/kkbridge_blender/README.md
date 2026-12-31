@@ -96,6 +96,8 @@ This is what we are most proud of. The characters of the game were made to be dr
 | **PBR** | Physical materials without outline, for your own light |
 | **[Manual](../../docs/manual-look.md)** | Yours: the material of each part, the lamps and the finish, saved with a name |
 
+To use one, select the character and, in **N > KKBridge > Look of the selected character**, choose it and press **Apply style**. It takes the scene to Cycles on its own. **[Step by step](../../docs/clothes-and-looks.md#2-choose-the-look)**
+
 They also work on a character imported only with KKBP. The lights are placed from the camera: after moving it, press **Apply style** again.
 
 ### Make your own look
@@ -155,7 +157,7 @@ All the outfits come in **one** character, with one body and one skeleton. Only 
 
 ## Clothes on any character
 
-Drag an outfit of Koikatsu onto a character and it wears it. The character can be from another game.
+Drag an outfit of Koikatsu onto a character and it wears it. The character can be from another game. **[The whole process, step by step](../../docs/clothes-and-looks.md)**
 
 ![The free mannequin of Quaternius as it is, with the clothes of Nagi and with the stage dress of Chika, in the same moment of a dance](../../docs/img/kkbridge-clothes.jpg)
 
@@ -163,12 +165,14 @@ Drag an outfit of Koikatsu onto a character and it wears it. The character can b
 
 1. Open CharaStudio, on any scene. Your scene there does not change.
 2. In Blender, in **Object Mode**, drag an outfit from the asset library onto the character. The [launcher](../../docs/launcher.md#characters-and-outfits) makes that library. Without it, select the character and press **N > KKBridge > Clothes > Put on clothes**, or drop an outfit card from its folder.
-3. Wait about a minute and a half.
+3. Wait about a minute.
 
 | The character is | What happens |
 |---|---|
 | From Koikatsu | It is one more of its outfits, made with its own body. If Blender does not know its card, it asks for it once |
 | From another game | The clothes take the shape of its body and follow its bones. What it was wearing under them is put away, and its skin is seen again where the new clothes leave it in view. If they leave the hips or the chest bare, it keeps a piece of its own there |
+
+The clothes take the look of the character: if it is in Showcase, they come in Showcase. [Which look do they take?](../../docs/clothes-and-looks.md#which-look-do-the-clothes-take)
 
 Nothing is deleted. **N > KKBridge > Clothes** has every outfit that it has worn, and **Its own clothes** leaves it as it was.
 

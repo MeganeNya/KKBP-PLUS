@@ -7,7 +7,7 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 | Guides | |
 |---|---|
 | Whole scenes | [KKBridge](blender/kkbridge_blender/README.md) · [One export, many uses](blender/kkbridge_blender/README.md#one-export-many-uses) · [Looks for Cycles](blender/kkbridge_blender/README.md#six-looks-for-cycles) · [Make your own look](docs/manual-look.md) |
-| Characters | [Import](docs/characters.md) · [Faces](docs/faces.md) · [Live physics](docs/physics.md) · [Sliders](docs/sliders.md) · [KK Print](docs/kk-print.md) |
+| Characters | [Import](docs/characters.md) · [Clothes and looks](docs/clothes-and-looks.md) · [Faces](docs/faces.md) · [Live physics](docs/physics.md) · [Sliders](docs/sliders.md) · [KK Print](docs/kk-print.md) |
 | Library | [Poses and animations](docs/poses-and-animations.md) · [Maps](docs/maps.md) |
 | In CharaStudio | [Studio Export](docs/studio-export.md) · [Studio Motion](docs/studio-motion.md) · [Partial Replace](docs/partial-replace.md) |
 
@@ -44,7 +44,7 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 
 - **Choose by picture**: every scene, scenery and take that you exported, with its picture.
 - **[Drag and drop](blender/kkbridge_blender/README.md#drag-and-drop)**: drop a character card on Blender. It reads the metadata of the card, and the character comes.
-- **[Clothes on any character](blender/kkbridge_blender/README.md#clothes-on-any-character)**: drag an outfit of Koikatsu onto a character, of another game too, and it wears it.
+- **[Clothes on any character](docs/clothes-and-looks.md)**: drag an outfit of Koikatsu onto a character, of another game too, and it wears it, with the look you choose. Step by step.
 - **[Characters of other games](blender/kkbridge_blender/README.md#characters-of-other-games)**: they follow the take too, face included, with the bones found on their own.
 
 **[Everything about KKBridge](blender/kkbridge_blender/README.md)**

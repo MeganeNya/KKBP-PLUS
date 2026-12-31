@@ -65,6 +65,7 @@ Keep the game installed, even if it is closed: KKBridge reads the materials from
 
 | I want to | Page |
 |---|---|
+| Change its clothes, or give it the look of our renders | [Clothes and looks](clothes-and-looks.md) |
 | Change the face | [150 faces](faces.md) |
 | Stop the skirt from going through the legs | [Live physics](physics.md) |
 | Put that dance on another character, or in another place | [KKBridge](../blender/kkbridge_blender/README.md#one-export-many-uses) |

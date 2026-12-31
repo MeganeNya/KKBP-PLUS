@@ -1,0 +1,88 @@
+# Change the clothes and choose a look
+
+From a character in Blender to the same character with clothes of Koikatsu and the look you want. The character can be from Koikatsu or from another game.
+
+![The four steps: open CharaStudio, drop the clothes on the character, wait, and choose a look](img/clothes-process.jpg)
+
+[Before you start](#before-you-start) · [1. Put the clothes on](#1-put-the-clothes-on) · [2. Choose the look](#2-choose-the-look) · [3. See it](#3-see-it) · [Change your mind](#change-your-mind) · [Which look do the clothes take?](#which-look-do-the-clothes-take)
+
+## Before you start
+
+1. Install **KKBP Plus**, **KKBridge** and **KK Sliders** with the [launcher](launcher.md). KK Sliders is only for characters of other games: it measures their body.
+2. Open **CharaStudio**, on any scene, and leave it open. It makes the clothes. Your scene there does not change.
+3. In Blender, have your character in the file:
+   - **From Koikatsu**: [drop its card on Blender](../blender/kkbridge_blender/README.md#drag-and-drop), or [import it](characters.md).
+   - **From another game**: open the .blend file where you have it.
+
+## 1. Put the clothes on
+
+1. Be in **Object Mode** and click the character, so that it is selected.
+2. Press **N** with the mouse on the 3D view, and open the tab **KKBridge** and the panel **Clothes**.
+3. Press **Put on clothes** and choose an outfit card. They are in the folder of your game, in `UserData/coordinate`.
+4. Wait about a minute. The panel says what it is doing.
+
+![The Clothes panel, with its parts numbered](img/clothes-panel.jpg)
+
+You can also drag the outfit onto the character: the card from its folder, or an outfit of the asset library that the [launcher](launcher.md#characters-and-outfits) makes.
+
+## 2. Choose the look
+
+You can skip this step: the clothes already have [a look](#which-look-do-the-clothes-take).
+
+1. With the character selected, go down in the same tab, to **KKBridge animation > Look of the selected character**.
+2. Open the list and choose one. **Showcase** is the one of our renders.
+3. Press **Apply style**. It takes the scene to Cycles on its own, and puts the lights of that look.
+
+![The look of the character, with its buttons numbered, and the button that shows it](img/look-panel.jpg)
+
+The clothes that you put on after that come with the same look. You do not have to press it again.
+
+## 3. See it
+
+- In the 3D view, press the last of the four round buttons at the top right, **Rendered**.
+- For the picture, press **F12**. It needs a camera.
+
+The lights are placed from the camera. If you move it, press **Apply style** again.
+
+![The same clothes: realistic, Showcase, Anime and as KKBP draws them](img/clothes-looks.jpg)
+
+## Change your mind
+
+| I want | Press |
+|---|---|
+| Another look | Choose it in the list, and **Apply style** |
+| No look: realistic, and without its lights | **Remove style** |
+| The drawn look of KKBP, and the scene as it was | **Back to KKBP** |
+| Realistic again after that | **PBR materials** |
+| The clothes it had | **Clothes > Its own clothes** |
+| Another outfit that it has already worn | Its name, in **Clothes** |
+
+Nothing is deleted, so you can go back and forth.
+
+## Which look do the clothes take?
+
+The one of the character.
+
+| The character | The new clothes come |
+|---|---|
+| From Koikatsu, with a look (Showcase, Anime...) | With that look |
+| From Koikatsu, without a look | As KKBP draws them |
+| From another game, without a look | Realistic. If the character is drawn like a cartoon, as KKBP draws them |
+| From another game, with a look | With that look |
+
+![Chika in Showcase, and in Showcase with other clothes](img/clothes-koikatsu.jpg)
+
+On a character of another game, the look changes **only the clothes**: its skin, its hair and its eyes keep the materials they came with. On one from Koikatsu it changes the whole character.
+
+## If something fails
+
+| What happens | What to do |
+|---|---|
+| *CharaStudio does not answer* | Open it, on any scene, and try again |
+| It asks to enable KK Sliders | Enable it in **Edit > Preferences > Add-ons**. It needs CharaStudio opened once with Studio Poses installed |
+| I cannot drag an outfit onto the character | Go to **Object Mode** |
+| **Apply style** is grey | Go to **Object Mode**. If you imported a scenery in Eevee, import it again in Cycles |
+| I pressed **Apply style** and I see no change | Turn on **Rendered**, or press **F12** |
+| Skin comes through the clothes here and there | It happens with bodies that are very different, or with stiff parts. Another outfit may fit better |
+
+More in [Help](help.md). [Back to the start](../README.md)

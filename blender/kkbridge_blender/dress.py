@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
 from . import open_scene, character_kkbp, character_showcase, drop, export_cards, gallery, character_toon, character_pbr
@@ -212,8 +213,8 @@ def arrive(context, item, result):
             number = add_outfit(context, rig, top, first, meshes, batch.name, item['folder'])
             note = restyle(context, rig, style)
         else:
-            number = fit_outfit(context, rig, top, first, [obj for obj in meshes if obj.get('outfit')], batch.name)
-            note = ''
+            number = fit_outfit(context, rig, top, first, [obj for obj in meshes if obj.get('outfit')], batch.name, style)
+            note = restyle(context, rig, style) if style not in (None, 'PBR') else ''
         wear(context, rig, number)
     finally:
         scene.frame_set(frame)
@@ -404,7 +405,7 @@ def physics(rig, folder, number, renamed):
 
 # ---------------------------------------------------------------- any other character
 
-def fit_outfit(context, rig, top, first, clothes, name):
+def fit_outfit(context, rig, top, first, clothes, name, style):
     from . import dress_fit
     worn = [int(collection[WORN]) for collection in outfits_of(rig)]
     number = f'{max(worn, default=0) + 1:02d}'
@@ -415,7 +416,8 @@ def fit_outfit(context, rig, top, first, clothes, name):
     collection = bpy.data.collections.new(f'{name} · {rig.name}')
     collection[WORN], collection[NAME] = number, name
     next((parent for parent in rig.users_collection), context.scene.collection).children.link(collection)
-    character_pbr.to_pbr(clothes)           # KKBP's are drawn; next to the materials of other characters they look flat
+    if style is not None:                   # KKBP's are drawn: next to the materials of most characters they look flat
+        character_pbr.to_pbr(clothes, unity_relief=True)
     for obj in clothes:
         obj.name, obj['name'], obj[NAME] = f'{name} · {rig.name}', rig.name, name
         for old in list(obj.users_collection):
@@ -455,13 +457,47 @@ def wear(context, rig, number):
 # ---------------------------------------------------------------- the style
 
 def style_of(scene, rig):
-    """The style of the panel that a character of Koikatsu has now, or None with KKBP's materials."""
+    """The style of the panel that a character has now, or None with KKBP's materials: the new clothes take it. One that is
+    not from Koikatsu has a style once it was put on its clothes; before that they are like its own materials, drawn or not."""
     kind = rig.get(character_toon.STYLE)
     if kind is not None:
         return kind[0] if kind[0] in character_showcase.FINISHED else \
             character_toon.ARTIST if kind[-1] == character_toon.ARTIST else 'ANIME'
+    if not from_koikatsu(rig):
+        return None if is_drawn(rig) else 'PBR'
     return 'PBR' if any(slot.material and character_pbr.ORIGINAL in slot.material
                         for obj in character_pbr.rig_meshes(scene, rig) for slot in obj.material_slots) else None
+
+
+def is_drawn(rig):
+    """Is most of its own surface like a drawing, with steps of light instead of real light? Eyes and brows that are only
+    painted do not decide."""
+    known = {}
+
+    def kinds(tree):
+        if tree not in known:
+            known[tree] = set()
+            for node in tree.nodes:
+                known[tree] |= kinds(node.node_tree) if node.type == 'GROUP' and node.node_tree else {node.type}
+        return known[tree]
+    given = {obj for collection in outfits_of(rig) for obj in collection.objects}
+    drawn = whole = 0.
+    for obj in rig.children_recursive:
+        if obj.type != 'MESH' or obj in given or not obj.visible_get():
+            continue
+        area, index = np.empty(len(obj.data.polygons), np.float32), np.empty(len(obj.data.polygons), np.int32)
+        obj.data.polygons.foreach_get('area', area)
+        obj.data.polygons.foreach_get('material_index', index)
+        size = obj.matrix_world.median_scale ** 2
+        for number, slot in enumerate(obj.material_slots):
+            if slot.material is None or slot.material.node_tree is None:
+                continue
+            found, part = kinds(slot.material.node_tree), float(area[index == number].sum()) * size
+            whole += part
+            if 'SHADERTORGB' in found or 'EMISSION' in found and not any(
+                    kind.startswith('BSDF_') and kind != 'BSDF_TRANSPARENT' for kind in found):
+                drawn += part
+    return drawn > whole / 2
 
 
 def restyle(context, rig, style):

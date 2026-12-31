@@ -371,6 +371,19 @@ def draw_options(box, settings, short=False):
     box.prop(settings, 'isolate')
 
 
+def draw_look(box, context, settings):
+    """The looks for Cycles, always in view: a character without scenery is taken to Cycles by the button itself."""
+    apply, off = character_toon.KKBRIDGE_OT_character_anime, character_toon.KKBRIDGE_OT_character_anime_off
+    column = box.column(align=True)
+    column.prop(settings, 'character_style', text='')
+    row = column.row(align=True)
+    row.operator(apply.bl_idname, icon='BRUSH_DATA')
+    if off.poll(context):
+        row.operator(off.bl_idname, icon='X')
+    if context.mode == 'OBJECT' and not apply.poll(context):
+        box.label(text='Import the scenery in Cycles to use it', icon='INFO')
+
+
 def draw(layout, context):
     settings = context.scene.kkbridge_escenario
     box = layout.box()
@@ -411,17 +424,14 @@ def draw(layout, context):
         box.operator(KKBRIDGE_OT_sync_light_layers.bl_idname, icon='LIGHT_POINT')
     if settings.status:
         box.label(text=settings.status)
-    box.label(text='Selected character (KKBP):', icon='USER')
+    box = layout.box()
+    box.label(text='Look of the selected character', icon='USER')
+    draw_look(box, context, settings)
     row = box.row(align=True)
     row.operator(character_pbr.KKBRIDGE_OT_character_pbr.bl_idname, icon='SHADING_RENDERED')
     row.operator(character_pbr.KKBRIDGE_OT_character_kkbp.bl_idname, icon='LOOP_BACK')
-    if context.scene.render.engine == 'CYCLES':
-        row = box.row(align=True)
-        row.operator(character_toon.KKBRIDGE_OT_character_anime.bl_idname, icon='BRUSH_DATA')
-        if character_toon.KKBRIDGE_OT_character_anime_off.poll(context):
-            row.operator(character_toon.KKBRIDGE_OT_character_anime_off.bl_idname, text='', icon='X')
-        if character_showcase.CAMERA in context.scene:
-            box.operator(KKBRIDGE_OT_into_focus.bl_idname, icon='CAMERA_DATA')
+    if context.scene.render.engine == 'CYCLES' and character_showcase.CAMERA in context.scene:
+        box.operator(KKBRIDGE_OT_into_focus.bl_idname, icon='CAMERA_DATA')
     if settings.mode != 'original':
         box.operator(character_pbr.KKBRIDGE_OT_portrait.bl_idname, icon='LIGHT_AREA')
 
