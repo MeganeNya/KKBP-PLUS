@@ -29,8 +29,7 @@ STUDIO = [("export", "Studio Export", "KKBP.StudioExport", "export", ["kkbp", "p
           ("motion", "Studio Motion", "KKBP.StudioMotion", "motion", ["kkbp", "kkbridge", "maps"]),
           ("library", "Studio Poses", "KKBP.StudioPoses", "poses", ["kkbp", "poses", "animations", "sliders", "maps"]),
           ("bridge_studio", "KKBridge for CharaStudio", "KKBridge/KKBridge", "bridge", ["kkbridge"]),
-          ("replace", "Partial Replace", "KKBP.ReemplazoParcial", "partial-replace", ["studio"]),
-          ("faces", "Full Faces", "KKBP.CarasCompletas", "full-faces", ["studio"])]
+          ("replace", "Partial Replace", "KKBP.PartialReplace", "partial-replace", ["studio"])]
 
 # Mono's libraries for Japanese text, which the game does not bring and KKBridge needs. They come from KKBridge's repository.
 JAPANESE = "https://raw.githubusercontent.com/rintrint/KKBridge/v0.0.6/src/DLLs/"

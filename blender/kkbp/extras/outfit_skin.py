@@ -9,6 +9,8 @@ leaves the last one. The materials stay as they are: only the image of the node 
 The idea comes from KKBP 2026.12.21 (MIT).
 """
 
+import functools
+import json
 import re
 from pathlib import Path
 
@@ -116,6 +118,112 @@ def follow(scene, depsgraph=None):
     for obj in scene.objects:
         if obj.type == "MESH" and MASKS in obj:
             sync(obj)
+
+
+# ---------------------------------------------------------------- changing the outfit
+
+NAMES = "KKBridge_outfits.json"         # in the export, when KKBridge made it with several outfits
+SLOTS = ("School uniform", "Going home", "Gym clothes", "Swimsuit", "Club", "Casual", "Pajamas")   # of Koikatsu
+
+
+@functools.lru_cache(maxsize=32)
+def names_in(folder):
+    try:
+        return json.loads((Path(folder) / NAMES).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+
+
+def outfits(rig):
+    """{number: its collections} of a character. Its hair pieces and variations are in the same ones or in others."""
+    found = {}
+    name = rig.get("name")
+    for obj in rig.children_recursive:
+        if obj.type == "MESH" and obj.get("outfit") and obj.get("name", name) == name and str(obj.get("id", "")).isdigit():
+            for collection in obj.users_collection:
+                found.setdefault(str(obj["id"]).zfill(2), set()).add(collection)
+    return found
+
+
+def outfit_name(rig, number):
+    slot = int(number)
+    given = next((obj["kkbridge_outfit_name"] for obj in rig.children_recursive     # clothes that KKBridge put on later
+                  if obj.get("kkbridge_outfit_name") and str(obj.get("id", "")).zfill(2) == number), None)
+    if given:
+        return given
+    return names_in(rig.get("kkbp_import_dir", "")).get(number) or (SLOTS[slot] if slot < len(SLOTS) else f"Outfit {slot + 1}")
+
+
+def layers(view_layer, collections):
+    def walk(layer):
+        for child in layer.children:
+            if child.collection in collections:
+                yield child
+            yield from walk(child)
+    return list(walk(view_layer.layer_collection))
+
+
+def shown(context, rig):
+    """The numbers of the outfits that are on."""
+    return [number for number, collections in sorted(outfits(rig).items())
+            if any(not layer.exclude and not layer.hide_viewport for layer in layers(context.view_layer, collections))]
+
+
+class show_outfit(bpy.types.Operator):
+    bl_idname = "kkbp.show_outfit"
+    bl_label = "Change outfit"
+    bl_description = ("Shows this outfit of the character and hides the others. If you use live physics, apply it again: "
+                      "each outfit has its own skirt and ribbons")
+    bl_options = {"REGISTER", "UNDO"}
+
+    number: bpy.props.StringProperty(options={"HIDDEN"})
+
+    @classmethod
+    def poll(cls, context):
+        from .game_look import rig_of
+        return context.mode in {"OBJECT", "POSE"} and rig_of(context) is not None
+
+    def execute(self, context):
+        from .game_look import rig_of
+        rig = rig_of(context)
+        mine = outfits(rig)
+        if self.number not in mine:
+            self.report({"ERROR"}, "This character does not have that outfit")
+            return {"CANCELLED"}
+        for number, collections in mine.items():
+            for layer in layers(context.view_layer, collections - (mine[self.number] if number != self.number else set())):
+                layer.exclude = number != self.number
+                if number == self.number:
+                    layer.hide_viewport = layer.collection.hide_viewport = layer.collection.hide_render = False
+        context.view_layer.update()
+        body = body_of(rig)
+        if body is not None and MASKS in body:
+            sync(body)
+        return {"FINISHED"}
+
+
+class KKBP_MT_outfits(bpy.types.Menu):
+    bl_idname = "KKBP_MT_outfits"
+    bl_label = "Outfits"
+
+    def draw(self, context):
+        from .game_look import rig_of
+        rig = rig_of(context)
+        now = shown(context, rig) if rig else []
+        for number in sorted(outfits(rig)) if rig else ():
+            self.layout.operator("kkbp.show_outfit", text=outfit_name(rig, number),
+                                 icon="RADIOBUT_ON" if number in now else "RADIOBUT_OFF").number = number
+
+
+def draw(layout, context):
+    """A row for the import panel, when the character has several outfits."""
+    from .game_look import rig_of
+    rig = rig_of(context)
+    if rig is None or len(outfits(rig)) < 2:
+        return
+    now = shown(context, rig)
+    layout.menu("KKBP_MT_outfits", icon="MATCLOTH",
+                text="Outfit: " + (outfit_name(rig, now[0]) if len(now) == 1 else "none" if not now else f"{len(now)} at once"))
 
 
 def register():

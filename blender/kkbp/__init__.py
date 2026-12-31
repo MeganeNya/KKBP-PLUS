@@ -134,6 +134,8 @@ def reg_unreg(register_bool):
         cancel_add_character,
         apply_cycles_style,
         game_look,
+        skin_module.show_outfit,
+        skin_module.KKBP_MT_outfits,
 
         kkbp_import,
         modify_mesh,

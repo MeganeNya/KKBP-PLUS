@@ -28,6 +28,8 @@ EXPORT = 'kkbridge_export'  # read by KKBridge's "Take on KKBP character"
 SETTINGS = ('shader_dropdown', 'use_rigify', 'sfw_mode', 'fix_seams', 'use_outline',
             'separate_clothes', 'unify_bone_orientation', 'face_control')
 
+CLOSING_TIME = 10  # seconds the other Blender has to close once its result is written
+
 
 class Job:
     """The import running in the separate Blender (one at a time)."""
@@ -143,7 +145,11 @@ def append_character(scene, blend, collection_name, folder, face_control=True):
         if collection_name not in source.collections:
             raise RuntimeError(f'Collection "{collection_name}" not found in {Path(blend).name}.')
         target.collections = [collection_name]
-    top = target.collections[0]
+    return arrive(scene, target.collections[0], folder, face_control)
+
+
+def arrive(scene, top, folder, face_control=True):
+    """Make at home in the scene a character that was just brought to this file: (its collection, its rig)."""
     scene.collection.children.link(top)
     apply_view_layer(scene, top)
     rig = next((obj for obj in top.all_objects if obj.type == 'ARMATURE' and obj.get('rig')), None)
@@ -214,8 +220,16 @@ def poll_job():
     if job is None:
         return None
     if job.process.poll() is None:
-        redraw()
-        return 1.0
+        # The result is the last thing the other Blender writes. Sometimes it then hangs while closing: do not wait for it forever.
+        try:
+            written = time.time() - job.result.stat().st_mtime
+        except OSError:
+            written = 0
+        if written < CLOSING_TIME:
+            redraw()
+            return 1.0
+        job.process.kill()
+        job.process.wait()
     finish(job)
     return None
 

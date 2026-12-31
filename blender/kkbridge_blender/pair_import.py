@@ -13,10 +13,7 @@ from .scene_reference import read_scene
 def prepared_rig(self, obj):
     if obj.type != 'ARMATURE':
         return False
-    if obj.get(MARKER):
-        return True
-    from .retarget_pair import profile_for
-    return profile_for(obj) is not None
+    return bool(obj.get(MARKER))
 
 
 def make_reference(rig, character):
@@ -346,11 +343,6 @@ class KKBRIDGE_OT_import_pair(bpy.types.Operator):
             ensure_characters(settings)
             entries = list(settings.characters)
             rigs = [entry.rig for entry in entries]
-            if any(r is not None and not r.get(MARKER) for r in rigs):
-                from . import retarget_pair
-                retarget_pair.execute(context, settings, entries)
-                self.report({'INFO'}, settings.status)
-                return {'FINISHED'}
             if any(r is None or not r.get(MARKER) or r.name not in context.view_layer.objects for r in rigs):
                 raise ValueError('Choose a prepared KKBridge armature on every row or remove the empty rows.')
             if len({r.as_pointer() for r in rigs}) != len(rigs):

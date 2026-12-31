@@ -1,6 +1,6 @@
 """The Cycles styles (Showcase, Reference, Anime, Artist, PBR and the user's own) from KKBP's own panel.
 
-The styles themselves live in the KKBridge add-on (kkbridge_blender: personaje_anime, personaje_pbr,
+The styles themselves live in the KKBridge add-on (kkbridge_blender: character_toon, character_pbr,
 character_showcase, character_reference, character_manual and, for a character without a CharaStudio scene,
 character_kkbp). This module only offers them
 here and applies the chosen one when an import ends. KKBP works the same without KKBridge: the row just explains

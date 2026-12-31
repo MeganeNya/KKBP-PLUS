@@ -21,7 +21,7 @@ name of that key in "key", so the characters that already have it still work.
 The bone, its properties and the files of the library are stored in saved files, so they keep
 their first (Spanish) names: Cara = face, Mirada = gaze, Rubor = blush, Caras = faces.
 
-KKBridge's takes mute these drivers while a take is applied (toma_kkbp.face_control_drivers).
+KKBridge's takes mute these drivers while a take is applied (kkbp_take.face_control_drivers).
 """
 
 import json
@@ -422,9 +422,11 @@ def add_face_control(context, rig, extras=None):
             bone.use_deform = False
             bone.parent = parent
         edit_rig(context, rig, make)
-        collection = rig.data.collections.get(BONE) or rig.data.collections.new(BONE)
+        # It only stores the values of the face and nobody moves it, so its icon starts hidden: "Face values" in Rig Layers shows it.
+        collection = face_board.bone_collection(rig, BONE, 6, False)
+        if hasattr(collection, 'rigify_ui_title'):
+            collection.rigify_ui_title = 'Face values'
         collection.assign(rig.data.bones[BONE])
-        collection.is_visible = True
 
     pb = rig.pose.bones[BONE]
     pb.lock_location = pb.lock_rotation = pb.lock_scale = (True, True, True)

@@ -12,7 +12,7 @@ the style; the menus, the rim colours and the hair shine are built into the shad
 import bpy
 from bl_operators.presets import AddPresetBase
 
-from . import character_reference as reference, character_showcase as showcase, personaje_anime as anime
+from . import character_reference as reference, character_showcase as showcase, character_toon as anime
 
 NAME = 'MANUAL'
 COLOUR, BLUSH = 'Manual colour', 'Manual blush'      # nodes that the sliders move
@@ -110,16 +110,16 @@ def styled(scene):
 
 
 def scenery(scene):
-    from . import escenario
-    return next(iter(escenario.scenario_tree(scene)[0]), None)
+    from . import studio_scenery
+    return next(iter(studio_scenery.scenario_tree(scene)[0]), None)
 
 
 def change_character(self, context):
-    from . import personaje_pbr
+    from . import character_pbr
     if _paused:
         return
     for rig in styled(self.id_data):
-        meshes = personaje_pbr.rig_meshes(self.id_data, rig)
+        meshes = character_pbr.rig_meshes(self.id_data, rig)
         for material in {slot.material for obj in meshes for slot in obj.material_slots}:
             if material is not None and anime.ANIME in material:
                 turn(material.node_tree, self)

@@ -1,18 +1,18 @@
 """The Cycles styles on a character imported with KKBP alone, without a CharaStudio scene.
 
-personaje_anime (Anime, Artist), personaje_pbr (PBR) and character_showcase (Showcase, Reference, Manual) were made
+character_toon (Anime, Artist), character_pbr (PBR) and character_showcase (Showcase, Reference, Manual) were made
 for scenes that EXPORT ALL wrote. This module supplies what such a scene brings and a lone character lacks:
 - studio(): Cycles, its device, the colour management and the compositor. release() puts back what there was.
 - ink(): the black outline. Studio's comes from its material dump; this one is drawn from the character's own
-  materials, with the same geometry nodes (personaje_contorno) and an even width.
+  materials, with the same geometry nodes (character_outline) and an even width.
 
 style() is the way in for every style: the panel's "Apply style" button, Open all and KKBP's importer call it.
 """
 import bpy
 import numpy as np
 
-from . import personaje_anime as anime
-from .personaje_pbr import ORIGINAL, SOURCE, image_node
+from . import character_toon as anime
+from .character_pbr import ORIGINAL, SOURCE, image_node
 
 SAVED = 'kk_before_style'                       # on the scene: engine and colour management from before
 SAVED_COMPOSITOR = 'kk_compositor_before_style'
@@ -24,8 +24,8 @@ WIDTHS = {'skin': 1., 'hair': .8, 'cloth': 1.}
 
 def without_scene(scene):
     """True when no scenery of KKBridge is in the scene: the character stands alone."""
-    from . import escenario
-    return not escenario.scenario_tree(scene)[0]
+    from . import studio_scenery
+    return not studio_scenery.scenario_tree(scene)[0]
 
 
 # ---------------------------------------------------------------- render and picture
@@ -33,7 +33,7 @@ def without_scene(scene):
 def studio(context, scene, finished):
     """Cycles and the picture the styles were designed for. Safe to repeat. finished: the style makes its own picture
     (character_showcase.picture)."""
-    from . import character_showcase, escenario_rtx
+    from . import character_showcase, scenery_rtx
     view, render = scene.view_settings, scene.render
     if SAVED not in scene:
         scene[SAVED] = [render.engine, view.view_transform, view.look, str(view.exposure), str(view.gamma),
@@ -41,7 +41,7 @@ def studio(context, scene, finished):
         if scene.compositing_node_group is not None:
             scene[SAVED_COMPOSITOR] = scene.compositing_node_group
     render.engine = 'CYCLES'
-    escenario_rtx.choose_device(context, scene)
+    scenery_rtx.choose_device(context, scene)
     # Blender's default of 4096 samples would take minutes for a picture that is mostly drawn colour
     scene.cycles.samples, scene.cycles.use_denoising = min(scene.cycles.samples, 128), True
     # the compositor below does the tone mapping (AgX), so the view must not do it again
@@ -129,7 +129,7 @@ def face_width(mesh, slots):
 
 
 def hidden_corners(mesh, material):
-    """Face corners that the clothes hide: the mask of personaje_color.dressed, read here point by point.
+    """Face corners that the clothes hide: the mask of character_colour.dressed, read here point by point.
     A line around them would show through the clothes where the body pokes out."""
     node, layer = image_node(material.node_tree, '_am.png'), mesh.uv_layers.get('uv_main') or mesh.uv_layers.active
     if node is None or layer is None:
@@ -146,7 +146,7 @@ def hidden_corners(mesh, material):
 
 def ink(rig, meshes):
     """Outline objects for the character's skin, hair and clothes. Returns how many meshes got one."""
-    from . import escenario_xukmi, personaje_contorno as contorno
+    from . import scenery_xukmi, character_outline as contorno
     made, count = {}, 0
     for obj in meshes:
         materials, slots = [], {}
@@ -186,14 +186,14 @@ def ink(rig, meshes):
                 attribute = None
             attribute = attribute or mesh.attributes.new(name, kind, domain)
             attribute.data.foreach_set('value', values)
-        contorno.outline_object(obj, materials, escenario_xukmi.FALLBACK_SETTINGS['_linewidthG'])
+        contorno.outline_object(obj, materials, scenery_xukmi.FALLBACK_SETTINGS['_linewidthG'])
         count += 1
     return count
 
 
 def remove_ink(meshes):
-    """Deletes the outlines made here. Studio's own only get hidden (personaje_anime.restore_ink)."""
-    from . import personaje_contorno as contorno
+    """Deletes the outlines made here. Studio's own only get hidden (character_toon.restore_ink)."""
+    from . import character_outline as contorno
     for mesh, line in anime.outlines(meshes):
         materials = {slot.material for slot in line.material_slots if slot.material}
         if not any(SIMPLE in material for material in materials):
@@ -213,7 +213,7 @@ def remove_ink(meshes):
 
 def style(context, scene, rig, name, root=None):
     """Gives a KKBP character one of the styles of the panel (character_style). Returns (materials, notes)."""
-    from . import character_manual, character_reference, character_showcase, personaje_pbr
+    from . import character_manual, character_reference, character_showcase, character_pbr
     settings = scene.kkbridge_escenario
     if without_scene(scene):
         studio(context, scene, name in character_showcase.FINISHED)
@@ -225,20 +225,20 @@ def style(context, scene, rig, name, root=None):
         return character_showcase.apply(scene, rig, root, settings.manual.shine, character_manual.look(settings.manual))
     if name == 'PBR':
         anime.restore(rig)
-        meshes = personaje_pbr.rig_meshes(scene, rig)
-        personaje_pbr.to_pbr(meshes)
+        meshes = character_pbr.rig_meshes(scene, rig)
+        character_pbr.to_pbr(meshes)
         for obj in meshes:
             anime.separate_layers(obj)   # eyelashes and eyelids lie on the skin: Cycles would mix them in patches
         count = sum(bool(slot.material and ORIGINAL in slot.material) for obj in meshes for slot in obj.material_slots)
         if not count:
             return 0, ['has no KKBP materials to convert']
-        personaje_pbr.portrait_fill(scene, rig, meshes)
+        character_pbr.portrait_fill(scene, rig, meshes)
         return count, []
     return anime.apply(scene, rig, root, settings.anime_light, settings.anime_shine, name == anime.ARTIST)
 
 
 def styled(scene):
     """Is any character of the scene still in one of the styles?"""
-    from .personaje_pbr import rig_meshes
+    from .character_pbr import rig_meshes
     return any(slot.material and ORIGINAL in slot.material for rig in scene.objects if rig.type == 'ARMATURE'
                for obj in rig_meshes(scene, rig) for slot in obj.material_slots)

@@ -193,6 +193,8 @@ class IMPORTING_PT_panel(bpy.types.Panel):
         # KKBP imports one character per file; more are imported in a separate Blender and appended.
         from .extras.add_character import draw as draw_add_character
         draw_add_character(col)
+        from .extras.outfit_skin import draw as draw_outfits
+        draw_outfits(col, context)
         cycles_styles.draw(col, context)
 
         row = col.row(align = True)

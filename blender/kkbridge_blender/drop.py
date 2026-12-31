@@ -27,7 +27,7 @@ from pathlib import Path
 
 import bpy
 
-from . import abrir_todo, character_kkbp, escena_kkbp, gallery, personaje_anime, personaje_pbr, toma_kkbp, toma_otro
+from . import open_scene, character_kkbp, kkbp_scene, gallery, character_toon, character_pbr, kkbp_take, other_take
 
 EXPORTS, MODEL = 'Export_PMX', 'model.pmx'
 CARDS = 'cards.json'                        # in Export_PMX: md5 of a card -> its export, of the ones saved on the computer
@@ -49,13 +49,14 @@ class Found:
         self.card = None            # a card that has to be exported
         self.models = []            # (name, folder in Export_PMX)
         self.missing = []           # names without a KKBP export
+        self.clothes = None         # an outfit of UserData/coordinate, for the character that is here
         self.folder = self.take = self.export = None
 
 
 def game_of(path, context):
-    root = abrir_todo.game_root(Path(path))
+    root = open_scene.game_root(Path(path))
     if root is None:
-        roots = toma_otro.export_roots(context)
+        roots = other_take.export_roots(context)
         root = roots[0].parent if roots else None
     return root
 
@@ -91,10 +92,10 @@ def is_card(data):
 
 def same_name(root, name, limit=3):
     """Newest exports of the characters with this name."""
-    wanted, found = escena_kkbp.norm(name), []
+    wanted, found = kkbp_scene.norm(name), []
     with os.scandir(root / EXPORTS) as entries:
         for entry in entries:
-            if escena_kkbp.norm(re.sub(r'^(\d+_)?(Studio_)?', '', entry.name)) == wanted and entry.is_dir():
+            if kkbp_scene.norm(re.sub(r'^(\d+_)?(Studio_)?', '', entry.name)) == wanted and entry.is_dir():
                 found.append(Path(entry.path))
     found = [folder for folder in sorted(found, key=lambda path: path.name, reverse=True) if folder.name not in Temporary.now]
     return [folder for folder in found if (folder / MODEL).is_file()][:limit]
@@ -116,15 +117,15 @@ def of_export(folder, take=None):
     found = Found('')
     found.folder, found.take = folder, take
     if take:
-        name = escena_kkbp.take_name(folder / take)[1]
-        model = abrir_todo.newest_export(abrir_todo.game_root(folder), name)
+        name = kkbp_scene.take_name(folder / take)[1]
+        model = open_scene.newest_export(open_scene.game_root(folder), name)
         found.title = name
         found.models, found.missing = ([(name, model)], []) if model else ([], [name])
         return found
     scene = folder.parent.name if folder.name == gallery.FRAME else folder.name
     export = found.export = gallery.Export(folder, scene, {entry.name: entry for entry in os.scandir(folder)})
     found.title = gallery.label(export, export.names)
-    for character in abrir_todo.read_plan(folder)[0]:
+    for character in open_scene.read_plan(folder)[0]:
         if character.export is None:
             found.missing.append(character.label)
         elif character.export not in [model for _name, model in found.models]:
@@ -153,7 +154,7 @@ def identify(path, context):
         found = Found(name)
         found.models = [(name, model)]
         return found
-    out = toma_otro.takes_folder(context)
+    out = other_take.takes_folder(context)
     if out and Path(out) in path.parents and path.parent != Path(out):      # a preview.png of KKBridge
         parts = path.relative_to(out).parts
         frame = len(parts) > 2 and parts[1] == gallery.FRAME
@@ -165,6 +166,10 @@ def identify(path, context):
     if is_card(data):
         found = Found(character_name(data) or path.stem)
         found.card = path
+        return found
+    if b'KoiKatuClothes' in data[:64]:
+        found = Found(export_cards.coordinate_name(path))
+        found.clothes = path
         return found
     if out and (Path(out) / path.stem).is_dir():                            # CharaStudio names the export as the scene
         return of_export(Path(out) / path.stem)
@@ -252,7 +257,7 @@ def unpack(rig):
         return
     name, *lines = text.as_string().split('\n')
     folder = Path(bpy.app.tempdir) / 'kkbridge' / Path(name).name
-    if not (folder / toma_kkbp.EDIT_BONES).is_file():
+    if not (folder / kkbp_take.EDIT_BONES).is_file():
         for file, content in json.loads(zlib.decompress(base64.b85decode(''.join(lines)))).items():
             path = folder / file
             if folder not in path.parents or '..' in path.parts:
@@ -261,8 +266,8 @@ def unpack(rig):
             path.write_text(content, encoding='utf-8')
     before = rig.get(IMPORT_DIR, '')
     rig[IMPORT_DIR] = str(folder) + '/'
-    if (folder / toma_kkbp.EDIT_BONES).is_file():
-        rig[toma_kkbp.EXPORT] = str(folder / toma_kkbp.EDIT_BONES)
+    if (folder / kkbp_take.EDIT_BONES).is_file():
+        rig[kkbp_take.EXPORT] = str(folder / kkbp_take.EDIT_BONES)
     for scene in bpy.data.scenes:
         settings = getattr(scene, 'kkbp', None)
         if settings and settings.import_dir and (settings.import_dir == before or Path(settings.import_dir).name == folder.name):
@@ -335,7 +340,11 @@ def step():
             Temporary.drop(item['folder'])
         Work.say(f'{item["name"]}: {error}', 'ERROR')
         item['stage'] = None
-        popup(item['name'], str(error))
+        if item.get('batch'):       # export_cards.py lists them all at the end
+            item['batch'].end(item, error)
+            item = None
+        if item:
+            popup(item['name'], str(error))
     if Work.now is not None and Work.now['stage'] is None:
         Work.now = None
     if Work.now:
@@ -351,12 +360,15 @@ def begin(item):
         return import_stage(item)
     card = item['card'].read_bytes()
     item['md5'] = hashlib.md5(card).hexdigest()
-    root = item['root']
-    saved = gallery.read_json(root / EXPORTS / CARDS).get(item['md5'])
+    root, batch = item['root'], item.get('batch')
+    saved = gallery.read_json(root / EXPORTS / CARDS).get(export_cards.key_of(item) if batch else item['md5'])
     if saved and (root / EXPORTS / saved / MODEL).is_file():
         item['folder'] = root / EXPORTS / saved
+        if batch:
+            batch.end(item, note='it was already exported')
+            return None
         return import_stage(item)
-    again = Temporary.with_card(item['md5'])
+    again = None if batch else Temporary.with_card(item['md5'])
     if again:                       # dropped before in this session: what is left of it is used again
         item['folder'], item['card_only'] = again, True
         return import_stage(item)
@@ -369,10 +381,29 @@ def begin(item):
     (talk / 'status.json').unlink(missing_ok=True)
     item['id'] = uuid.uuid4().hex
     (talk / 'card.png').write_bytes(card)
-    gallery.write_json(talk / 'request.new', {'id': item['id'], 'card': 'card.png'})
+    request = {'id': item['id'], 'card': 'card.png'}
+    if batch:
+        request['outfits'], request['coordinates'] = [slot for slot, _file, _name in item['outfits']], []
+        for slot, file, _name in item['outfits']:
+            request['coordinates'].append(f'clothes_{slot}.png' if file else '')
+            if file:
+                (talk / f'clothes_{slot}.png').write_bytes(Path(file).read_bytes())
+    else:                           # Studio always puts on the first outfit, also when the card was saved with another one
+        try:
+            worn = export_cards.read_card(item['card'])['worn']
+        except ValueError:
+            worn = 0
+        if worn:
+            request['outfits'] = [worn]
+    gallery.write_json(talk / 'request.new', request)
     os.replace(talk / 'request.new', talk / 'request.json')
     Work.say(f'{item["name"]}: asking CharaStudio…')
     return 'studio'
+
+
+def clean_talk(item):
+    for file in ('card.png', 'status.json', *(path.name for path in item['talk'].glob('clothes_*.png'))):
+        (item['talk'] / file).unlink(missing_ok=True)
 
 
 def stage_studio(item):
@@ -382,7 +413,9 @@ def stage_studio(item):
         if waited < ANSWER and not item.get('cancelled'):
             return 'studio'
         (item['talk'] / 'request.json').unlink(missing_ok=True)     # it must not start by surprise later
-        (item['talk'] / 'card.png').unlink(missing_ok=True)
+        clean_talk(item)
+        if item.get('batch'):
+            raise RuntimeError('stopped' if item.get('cancelled') else 'CharaStudio does not answer. Open it, on any scene, and export again.')
         if item.get('cancelled'):
             Work.say(f'{item["name"]}: cancelled.')
             return None
@@ -394,9 +427,18 @@ def stage_studio(item):
         Work.message = f'{item["name"]}: {answer.get("message", "")} in CharaStudio… {int(waited)} s' \
             + (' (cancelling)' if item.get('cancelled') else '')
         return 'studio'
-    for file in ('card.png', 'status.json'):
-        (item['talk'] / file).unlink(missing_ok=True)
+    clean_talk(item)
     folder = item['root'] / EXPORTS / Path(answer['folder']).name if answer.get('folder') else None
+    if item.get('batch'):
+        problem = 'stopped' if item.get('cancelled') else None if answer.get('state') == 'done' else \
+            answer.get('message') or 'CharaStudio could not export it.'
+        if problem:
+            if folder:
+                forget(folder)
+            raise RuntimeError(problem)
+        item['folder'] = folder
+        export_cards.finish(item)
+        return None
     if folder:
         item['folder'], item['own'], item['card_only'] = folder, True, True
         Temporary.add(folder, item['md5'], item['name'])
@@ -426,7 +468,7 @@ def no_studio(item):
 
 
 def import_stage(item):
-    adder = abrir_todo.add_character_module()
+    adder = open_scene.add_character_module()
     if adder is None:
         raise RuntimeError('Enable KKBP to import characters.')
     if adder.Job.current is not None:
@@ -449,11 +491,11 @@ def stage_free(item):
             Temporary.drop(item['folder'])
         Work.say(f'{item["name"]}: cancelled.')
         return None
-    return import_stage(item) if abrir_todo.add_character_module().Job.current is None else 'free'
+    return import_stage(item) if open_scene.add_character_module().Job.current is None else 'free'
 
 
 def stage_kkbp(item):
-    job = abrir_todo.add_character_module().Job
+    job = open_scene.add_character_module().Job
     if job.current is not None:
         if item.get('cancelled'):
             bpy.ops.kkbp.cancel_add_character()
@@ -469,6 +511,8 @@ def stage_kkbp(item):
                 and obj.get(IMPORT_DIR) == str(item['folder']) + '/'), None)
     if rig is None:
         raise RuntimeError('KKBP did not bring the character.')
+    if item.get('card'):
+        rig['kkbridge_card'] = str(item['card'])            # dress.CARD: to put other clothes on it
     if item.get('card_only'):
         rig[TEMPORARY] = item['folder'].name
         keep_data(rig, item['folder'])
@@ -477,11 +521,12 @@ def stage_kkbp(item):
     return None
 
 
-def clear_default(scene):
+def clear_default(scene, but=()):
     """Blender's cube, lamp and camera of a new file, as KKBP's own import does; and its plain colours."""
-    if bpy.data.filepath or {obj.name for obj in bpy.data.objects} != DEFAULT_SCENE:
+    others = [obj for obj in bpy.data.objects if obj not in but]
+    if bpy.data.filepath or {obj.name for obj in others} != DEFAULT_SCENE:
         return
-    for obj in list(bpy.data.objects):
+    for obj in others:
         bpy.data.objects.remove(obj)
     scene.view_settings.view_transform = 'Standard'
     scene.view_settings.look = 'None'
@@ -498,7 +543,7 @@ def show(draw, title, icon='NONE'):
 
 
 def popup(title, message):
-    show(lambda menu, _context: [menu.layout.label(text=line) for line in abrir_todo.re_wrap(message)], title, 'ERROR')
+    show(lambda menu, _context: [menu.layout.label(text=line) for line in open_scene.re_wrap(message)], title, 'ERROR')
 
 
 def character_row(layout, text, folder):
@@ -523,7 +568,7 @@ def draw_choices(layout, context, found):
     if export and export.takes:
         row('TIMELINE', 'Only the motion, on the characters of this file', 'ACTION')
     if found.take:
-        rig = toma_kkbp.kkbp_rig(context) or toma_otro.target_armature(context)
+        rig = kkbp_take.kkbp_rig(context) or other_take.target_armature(context)
         if rig:
             row('TAKE', f'Only the motion, on {rig.name}', 'ACTION', found.take)
         else:
@@ -559,7 +604,9 @@ class KKBRIDGE_OT_drop(bpy.types.Operator):
             except (ValueError, OSError) as error:
                 self.report({'ERROR'}, f'{path.name}: {error}')
                 continue
-            if found.card:
+            if found.clothes:
+                export_cards.dress.start(context, found.clothes, export_cards.dress.target(context), found.title, self.report)
+            elif found.card:
                 Work.add(name=found.title, card=found.card, root=root)
             elif found.folder is None:
                 Work.add(name=found.title, folder=found.models[0][1], root=root)
@@ -656,8 +703,8 @@ class KKBRIDGE_OT_discard(bpy.types.Operator):
             self.report({'ERROR'}, 'There is another character in the same collection. Delete it by hand.')
             return {'CANCELLED'}
         name, entry, text = rig.get(TEMPORARY), temporary_of(rig), rig.get(KEPT)
-        personaje_anime.restore(rig)                    # its Cycles style has lights of its own
-        fill = [obj for obj in bpy.data.objects if obj.type == 'LIGHT' and obj.get(personaje_pbr.FILL) == rig]
+        character_toon.restore(rig)                    # its Cycles style has lights of its own
+        fill = [obj for obj in bpy.data.objects if obj.type == 'LIGHT' and obj.get(character_pbr.FILL) == rig]
         materials = materials_of(top.all_objects)
         data = {obj.data for obj in top.all_objects if obj.data}
         data.update(lamp.data for lamp in fill)
@@ -695,9 +742,9 @@ class KKBRIDGE_OT_pictures(bpy.types.Operator):
     place: bpy.props.EnumProperty(items=PLACES)
 
     def execute(self, context):
-        out = toma_otro.takes_folder(context)
-        roots = toma_otro.export_roots(context)
-        game = roots[0].parent if roots else (abrir_todo.game_root(Path(out)) if out else None)
+        out = other_take.takes_folder(context)
+        roots = other_take.export_roots(context)
+        game = roots[0].parent if roots else (open_scene.game_root(Path(out)) if out else None)
         folder = None
         try:
             if self.place == 'CARDS' and game:
@@ -766,7 +813,7 @@ class KKBRIDGE_PT_drop(bpy.types.Panel):
             if Work.waiting:
                 box.label(text=f'{len(Work.waiting)} more waiting')
         elif Work.message:
-            for line in abrir_todo.re_wrap(Work.message):
+            for line in open_scene.re_wrap(Work.message):
                 box.label(text=line, icon='ERROR' if Work.level == 'ERROR' else 'CHECKMARK')
         for rig in context.scene.objects:
             if rig.type != 'ARMATURE' or not temporary_of(rig):
@@ -799,3 +846,6 @@ def unregister_props():
         for old in list(handlers):
             if getattr(old, '__name__', '') == function.__name__ and getattr(old, '__module__', '') == __name__:
                 handlers.remove(old)
+
+
+from . import export_cards  # noqa: E402  (it uses this module)

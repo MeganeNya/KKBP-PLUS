@@ -1,7 +1,7 @@
 bl_info = {
     'name': 'KKBridge: import corrected animation',
     'author': 'Codex',
-    'version': (0, 23, 0),
+    'version': (0, 25, 0),
     'blender': (5, 2, 0),
     'location': '3D View > N > KKBridge',
     'description': 'Imports body motion and original face channels with VMD and a KKBridge capture.',
@@ -421,7 +421,7 @@ def prepare_character(context, original, json_path, tidy_bones=True):
         rig.select_set(True)
         context.view_layer.objects.active = rig
         # Keep only the bones that move something and draw them like an MMD model.
-        esqueleto_vmd.tidy(context, rig, aliases=aliases, source=original, remove=tidy_bones)
+        vmd_skeleton.tidy(context, rig, aliases=aliases, source=original, remove=tidy_bones)
         return rig
     except Exception:
         if context.mode != 'OBJECT':
@@ -931,7 +931,7 @@ class KKBRIDGE_OT_tidy(bpy.types.Operator):
         except ValueError:
             aliases = None
         try:
-            result = esqueleto_vmd.tidy(context, rig, aliases=aliases, remove=self.tidy_bones)
+            result = vmd_skeleton.tidy(context, rig, aliases=aliases, remove=self.tidy_bones)
         except Exception as error:
             self.report({'ERROR'}, str(error))
             return {'CANCELLED'}
@@ -982,34 +982,24 @@ class KKBRIDGE_PT_panel(bpy.types.Panel):
     bl_region_type = 'UI'
     bl_category = 'KKBridge'
 
-    @staticmethod
-    def draw_retarget(layout, context):
-        panel = getattr(bpy.types, 'KKB_PT_panel', None)
-        if hasattr(panel, 'draw_contents'):
-            header, body = layout.panel('kkbridge_retarget', default_closed=True)
-            header.label(text=panel.bl_label)
-            if body:
-                panel.draw_contents(body, context)
-
     def draw(self, context):
         layout = self.layout
-        abrir_todo.draw(layout, context)
-        escena_kkbp.draw(layout, context)
-        escenario_ui.draw(layout, context)
-        if not toma_otro.draw(layout, context):
-            toma_kkbp.draw(layout, context)
+        open_scene.draw(layout, context)
+        kkbp_scene.draw(layout, context)
+        scenery_panel.draw(layout, context)
+        if not other_take.draw(layout, context):
+            kkbp_take.draw(layout, context)
         layout.separator()
         settings = context.scene.kkbridge_escena
         layout.prop(settings, 'show_old', emboss=False, icon='TRIA_DOWN' if settings.show_old else 'TRIA_RIGHT')
         if not settings.show_old:
             return
-        self.draw_retarget(layout, context)
         rig = get_rig(context)
         layout.operator(KKBRIDGE_OT_import_prepare.bl_idname, icon='IMPORT')
         layout.separator()
         if rig and rig.get(MARKER):
             layout.label(text='Character prepared', icon='CHECKMARK')
-            if not rig.get(esqueleto_vmd.STYLED):
+            if not rig.get(vmd_skeleton.STYLED):
                 layout.operator(KKBRIDGE_OT_tidy.bl_idname, icon='BONE_DATA')
             else:
                 layout.label(text=f'Skeleton tidied: {len(rig.data.bones)} bones', icon='BONE_DATA')
@@ -1087,18 +1077,18 @@ KKBRIDGE_PairSettings = pair_import.KKBRIDGE_PairSettings
 
 # Takes on KKBP characters and on any other character. Dependencies first, so a
 # reloaded module never keeps references to a stale one.
-for _module in ('rutas', 'game_bundle', 'game_program', 'camera_vmd', 'gallery', 'toma_kkbp', 'cara_kk', 'toma_otro', 'escena_kkbp', 'escenario', 'escenario_proyectores',
-                'escenario_luz', 'escenario_xukmi', 'game_shaders', 'escenario_koikatsu', 'escenario_atenuacion', 'escenario_mods',
-                'escenario_animacion', 'escenario_velos', 'escenario_enfoque', 'escenario_post', 'escenario_rtx',
-                'personaje_color', 'personaje_pbr', 'personaje_anime', 'character_kkbp', 'character_showcase',
+for _module in ('game_paths', 'game_bundle', 'game_program', 'camera_vmd', 'gallery', 'kkbp_take', 'kk_face', 'other_take', 'kkbp_scene', 'studio_scenery', 'scenery_projectors',
+                'scenery_light', 'scenery_xukmi', 'game_shaders', 'scenery_koikatsu', 'scenery_falloff', 'scenery_mods',
+                'scenery_animation', 'scenery_veils', 'scenery_focus', 'scenery_post', 'scenery_rtx',
+                'character_colour', 'character_pbr', 'character_toon', 'character_kkbp', 'character_showcase',
                 'character_reference', 'character_manual',
-                'escenario_ui', 'esqueleto_vmd', 'abrir_todo', 'drop'):
+                'scenery_panel', 'vmd_skeleton', 'open_scene', 'drop', 'export_cards', 'dress'):
     if __name__ + '.' + _module in sys.modules:
         importlib.reload(sys.modules[__name__ + '.' + _module])
-from . import gallery, toma_kkbp, cara_kk, toma_otro, escena_kkbp, escenario_ui, esqueleto_vmd, abrir_todo, drop
+from . import gallery, kkbp_take, kk_face, other_take, kkbp_scene, scenery_panel, vmd_skeleton, open_scene, drop, export_cards, dress
 
-CLASSES = (*PAIR_CLASSES, *toma_kkbp.CLASSES, *cara_kk.CLASSES, *toma_otro.CLASSES, *escena_kkbp.CLASSES,
-           *escenario_ui.CLASSES, *abrir_todo.CLASSES, *gallery.CLASSES, *drop.CLASSES,
+CLASSES = (*PAIR_CLASSES, *kkbp_take.CLASSES, *kk_face.CLASSES, *other_take.CLASSES, *kkbp_scene.CLASSES,
+           *scenery_panel.CLASSES, *open_scene.CLASSES, *gallery.CLASSES, *drop.CLASSES, *export_cards.CLASSES, *dress.CLASSES,
            KKBRIDGE_OT_import_prepare, KKBRIDGE_OT_prepare, KKBRIDGE_OT_tidy, KKBRIDGE_OT_import, KKBRIDGE_PT_panel)
 
 
@@ -1127,12 +1117,13 @@ def unregister():
                 callbacks.remove(callback)
     if hasattr(bpy.types.Scene, 'kkbridge_pair'):
         del bpy.types.Scene.kkbridge_pair
-    escena_kkbp.unregister_props()
-    escenario_ui.unregister_props()
-    abrir_todo.unregister_props()
+    kkbp_scene.unregister_props()
+    scenery_panel.unregister_props()
+    open_scene.unregister_props()
     drop.unregister_props()
-    cara_kk.unregister_props()
-    toma_otro.unregister_props()
+    export_cards.unregister_props()
+    kk_face.unregister_props()
+    other_take.unregister_props()
     for cls in reversed(CLASSES):
         registered = registered_class(cls)
         if registered is not None:
@@ -1146,12 +1137,13 @@ def register():
         for cls in CLASSES:
             bpy.utils.register_class(cls)
         bpy.types.Scene.kkbridge_pair = bpy.props.PointerProperty(type=KKBRIDGE_PairSettings)
-        escena_kkbp.register_props()
-        escenario_ui.register_props()
-        abrir_todo.register_props()
+        kkbp_scene.register_props()
+        scenery_panel.register_props()
+        open_scene.register_props()
         drop.register_props()
-        cara_kk.register_props()
-        toma_otro.register_props()
+        export_cards.register_props()
+        kk_face.register_props()
+        other_take.register_props()
         pair_import.register_handlers()
     except Exception:
         unregister()

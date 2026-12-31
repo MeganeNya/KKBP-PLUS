@@ -69,11 +69,11 @@ class Export:
         stamps = [files[name] for name in names] + ([files['todo.json']] if self.has_all else [])
         stamps += [self.scenery['escena.json']] if self.scenery else []
         self.date = max((entry.stat().st_mtime for entry in stamps), default=0.0)
-        from . import escena_kkbp
+        from . import kkbp_scene
         for name in sorted(names):
-            index, label = escena_kkbp.take_name(folder / name)
+            index, label = kkbp_scene.take_name(folder / name)
             # an older take does not have the exact body, and KKBridge asks to export it again
-            if escena_kkbp.has_exact_body(folder / name):
+            if kkbp_scene.has_exact_body(folder / name):
                 self.takes.append((name, index, label))
             self.names.append(label)
         if self.has_all:
@@ -176,7 +176,7 @@ class Pictures:
 
     def portrait(self, names):
         """The picture that KKBP's gallery has of one of these characters, the newest."""
-        from .escena_kkbp import norm
+        from .kkbp_scene import norm
         if self.portraits is None:
             self.portraits = {}
             folder = self.game / 'Export_PMX' / FOLDER if self.game else None
@@ -299,7 +299,7 @@ class KKBRIDGE_OT_gallery(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        from .abrir_todo import KKBRIDGE_OT_open_all
+        from .open_scene import KKBRIDGE_OT_open_all
         return context.mode == 'OBJECT' and not KKBRIDGE_OT_open_all.running
 
     def fail(self, message):
@@ -307,7 +307,7 @@ class KKBRIDGE_OT_gallery(bpy.types.Operator):
         return {'CANCELLED'}
 
     def invoke(self, context, event):
-        from .toma_otro import takes_folder
+        from .other_take import takes_folder
         out = takes_folder(context)
         if out is None:
             return self.fail('KKBridge\'s out folder was not found. Choose the folder with the button beside it.')
@@ -328,11 +328,11 @@ class KKBRIDGE_OT_gallery(bpy.types.Operator):
         if self.kind != 'TAKE':
             layout.label(text='Nothing is imported yet', icon='INFO')
         if self.kind == 'ALL':
-            from . import abrir_todo
-            abrir_todo.draw_options(layout, context)
+            from . import open_scene
+            open_scene.draw_options(layout, context)
         elif self.kind == 'SCENERY':
-            from . import escenario_ui
-            escenario_ui.draw_options(layout, context.scene.kkbridge_escenario, short=True)
+            from . import scenery_panel
+            scenery_panel.draw_options(layout, context.scene.kkbridge_escenario, short=True)
         elif self.kind == 'TIMELINE':
             layout.prop(context.scene.kkbridge_escena, 'use_camera')
         else:
@@ -370,7 +370,7 @@ class KKBRIDGE_OT_gallery(bpy.types.Operator):
         self.ready(settings, 'Import scenery')
 
     def choose_timeline(self, context, folder, take):
-        from . import toma_kkbp, toma_otro
+        from . import kkbp_take, other_take
         settings = context.scene.kkbridge_escena
         settings.folder = str(folder)                   # reads the folder and finds who is who by name
         if take:                                        # a loose one: the others there are of other scenes
@@ -380,7 +380,7 @@ class KKBRIDGE_OT_gallery(bpy.types.Operator):
             settings.camera = ''
         rows = settings.characters
         if len(rows) == 1 and rows[0].rig is None:
-            rows[0].rig = toma_kkbp.kkbp_rig(context) or toma_otro.target_armature(context)
+            rows[0].rig = kkbp_take.kkbp_rig(context) or other_take.target_armature(context)
         missing = [row.label for row in rows if row.rig is None]
         if missing:
             settings.status = 'Say who is who above and press "Import scene".'
@@ -406,11 +406,11 @@ class KKBRIDGE_OT_gallery(bpy.types.Operator):
         return {'FINISHED'}
 
     def import_take(self, context, folder, take):
-        from . import toma_kkbp, toma_otro
-        rig, other = toma_kkbp.kkbp_rig(context), toma_otro.target_armature(context)
+        from . import kkbp_take, other_take
+        rig, other = kkbp_take.kkbp_rig(context), other_take.target_armature(context)
         if rig is not None:
             bpy.ops.kkbridge.apply_take_kkbp('EXEC_DEFAULT', filepath=str(folder / take),
-                                             reference=toma_kkbp.known_export(context, rig))
+                                             reference=kkbp_take.known_export(context, rig))
         elif other is not None:
             other.kkbridge_otro_toma = str(folder / take)       # finds its export too
             if not other.kkbridge_otro_export:

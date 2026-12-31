@@ -39,8 +39,7 @@ build() {   # name of the DLL, folder of the source, references...
 unity=("$studio/UnityEngine.dll" "$studio/UnityEngine.UI.dll" "$studio/Assembly-CSharp.dll" "$studio/Assembly-CSharp-firstpass.dll")
 build KKBP.StudioMotion motion "${unity[@]}" &
 build KKBP.StudioPoses poses "${unity[@]}" &
-build KKBP.CarasCompletas full-faces "${unity[@]}" &
-build KKBP.ReemplazoParcial partial-replace "${unity[@]}" "$plugins/KK_BepisPlugins/ExtensibleSaveFormat.dll" &
+build KKBP.PartialReplace partial-replace "${unity[@]}" "$plugins/KK_BepisPlugins/ExtensibleSaveFormat.dll" &
 build KKBridge bridge "${unity[@]}" &
 build KKBP.StudioExport export "$main/UnityEngine.dll" "$main/UnityEngine.UI.dll" "$main/Assembly-CSharp.dll" "$main/Assembly-CSharp-firstpass.dll" \
     "$plugins/KKAPI.dll" "$plugins/KKBP_Exporter.dll" &

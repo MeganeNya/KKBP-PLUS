@@ -1,18 +1,75 @@
 # Live physics
 
-Hair, skirt, breasts and accessories move in Blender while the animation plays, with the settings that each piece has in the game. The simulation is our own code, written to behave like the game's.
+![Nagi dancing with live physics: the braid, the sweater and the chest move on their own](img/physics-dance.webp)
+
+*Nothing was animated by hand: the braid and the clothes move on their own, and nothing goes through the body.*
+
+Hair, skirt, chest and accessories move while the animation plays, on any animation, with the settings that each piece has in the game. The simulation is our own code, written to behave like the game's.
 
 ## Use
 
-1. Import the character and select it. In **N → KKBP → KKBP Extras** press **Live physics** and choose the `KK_DynamicBoneData.json` of its export.
-2. Play an animation.
-3. **Bake** stores the movement, so that it plays at normal speed.
+1. Select the character. In Blender, open **N > KKBP > KKBP Extras**.
+2. Press **Live physics** and choose the `KK_DynamicBoneData.json` in the folder of its export.
+3. Press **Space** to play the animation.
+4. When you like it, press **Bake**. Always before a render.
 
-## Options
+Characters that come with [KKBridge](../blender/kkbridge_blender/README.md) already bring the physics of CharaStudio, and you can turn this on instead.
 
-- **No clipping** keeps the clothes and the hair outside the body, and with **The arms too** the arms rest on it. It plays slower.
-- **As in CharaStudio** is lighter, but things can go through the body, as they do there.
-- **Physics from another character** uses the settings of another one that you exported.
-- **Import capture (.kkmotion)** brings the exact movement of a CharaStudio scene, recorded with [Studio Motion](studio-motion.md). On a different character, only the motion is taken and the physics is worked out for that body.
+## Three ways
+
+![The same dance without physics, with the physics as in CharaStudio, and without clipping](img/physics-three-ways.webp)
+
+| | What it does | When |
+|---|---|---|
+| **Without physics** | The clothes and the hair are stiff | It is how any imported animation starts |
+| **As in CharaStudio** | The physics of the game, with its same failures: the thighs go through the skirt | To see it as in the game, or in a slow computer |
+| **No clipping** | The same physics, but the clothes and the hair measure the body and stay outside | For almost everything. It is on by default |
+
+![The same frame without physics, with a leg that goes through the skirt, and corrected](img/physics-skirt.jpg)
+
+*The same frame of the dance in the three ways.*
+
+It also corrects the animations of [your library](poses-and-animations.md), which were made for the average body of the game and not for your character.
+
+## The arms
+
+![An arm that goes into the body, and the same one resting on it](img/physics-arms.webp)
+
+**The arms too** keeps the arms and the hands out of the body and the skirt: they rest on them. The keyframes are not touched, so turning it off brings back the original movement.
+
+![The same poses with and without the arms option](img/physics-arms-poses.jpg)
+
+## How much it costs
+
+No clipping measures the whole body on each frame, so it is heavier. That is why it is your choice, and why **Bake** exists: it calculates everything once and stores it.
+
+![The same dance played live, in slow motion, and after Bake, at its real speed](img/physics-bake.webp)
+
+*The same dance with No clipping: Blender shows every frame, so when the physics cannot keep up it plays in slow motion. After Bake it plays at its real speed.*
+
+| | While it is calculated | After Bake |
+|---|---|---|
+| Without physics | 62 | |
+| As in CharaStudio | 31 | 69 |
+| No clipping | 16 | 47 |
+| No clipping and the arms | 14 | 48 |
+
+*Frames per second that Blender can prepare with one character, without counting the drawing of the picture. They are of one computer: use them to compare, not as a promise.*
+
+## The panel
+
+![The physics panel, with each option numbered and explained](img/panel-physics.jpg)
+
+## The exact movement of a scene
+
+**Import capture (.kkmotion)** brings the hair and the clothes exactly as they moved in CharaStudio, recorded with **EXPORT PHYSICS** of [Studio Motion](studio-motion.md). On a different character, only the motion is taken and the physics is worked out for that body.
+
+## If something fails
+
+- **It plays slowly**: press **Bake**, and turn the outline off while playing.
+- **The render is not like the view**: press **Bake** before the render.
+- **You changed the animation, the body or the clothes**: press **Bake** again.
+
+More in [Help](help.md#animation-and-physics).
 
 [Back to the start](../README.md)

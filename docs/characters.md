@@ -12,6 +12,18 @@ The add-on is `blender/kkbp`, a fork of [KKBP](https://gitgoon.dev/kkbp-dev/KKBP
 2. In Blender, press **N** in the 3D view, open the **KKBP** tab and press **Import model**. The window shows a picture of each character you exported, the newest first.
 3. Choose one. **Add another KKBP character** brings more to the same file.
 
+With the [KKBridge](../blender/kkbridge_blender/README.md#drag-and-drop) add-on you can also drop a character card on the 3D view: it reads the character from the metadata of the card.
+
+## The panel to import
+
+![The import panel in Blender, with each option numbered and explained](img/panel-import.jpg)
+
+## KKBP Extras
+
+The [physics](physics.md#the-panel) and the [faces](faces.md) have their own page. The rest of the panel:
+
+![The rest of KKBP Extras, with each option numbered and explained](img/panel-extras.jpg)
+
 ## What it adds to KKBP
 
 - **As in the game.** Elbows, knees and shoulders keep their volume when they bend, the eyes open as much as they should, the skin hides under the outfit that is showing, and tights, eyes and outlines look like the ones of the game. Each thing has its button, and new characters bring them on.

@@ -13,7 +13,9 @@ using UnityEngine;
 // A character card dropped on Blender (KKBridge's drop.py): Studio loads it, exports its KKBP model and takes it out again.
 //
 // They talk through two files in BepInEx/plugins/KKBridge/blender:
-//   request.json  {"id", "card"}                     written by Blender, with a copy of the card beside it
+//   request.json  {"id", "card", "outfits", "coordinates"}   written by Blender, with a copy of the card beside it
+//                 outfits: the slots of the card that go in the model (none: the one Studio puts on). coordinates: as many
+//                 as outfits; a clothes file beside the request that is loaded in that slot first, or "" for the card's own.
 //   status.json   {"id", "state", "message", "folder"}   written here; state: working, done or error
 // The scene that is open is not saved, cleared nor selected: the character is only there while it is exported.
 public sealed partial class StudioMotion
@@ -23,12 +25,14 @@ public sealed partial class StudioMotion
     {
         public string id;
         public string card;
+        public int[] outfits;
+        public string[] coordinates;
     }
 
     private const float CardLook = 0.5f;      // seconds between looks for a request
     private const float CardSettle = 3f;      // the plugins finish dressing a new character some frames after it is loaded
     private string cardFolder;
-    private float nextCardLook;
+    private float nextCardLook, cardsReady;
     private bool exportingCard;
 
     private void BindCards()
@@ -41,7 +45,10 @@ public sealed partial class StudioMotion
     {
         if (exportingCard || Time.unscaledTime < nextCardLook) return;
         nextCardLook = Time.unscaledTime + CardLook;
-        if (!Studio.Studio.IsInstance()) return;                    // still in the start screen
+        // The scene of CharaStudio is there a minute before its lists: until then no card can be loaded.
+        if (!Studio.Studio.IsInstance() || !Singleton<Studio.Info>.IsInstance() || !Singleton<Studio.Info>.Instance.isLoadList) return;
+        if (cardsReady == 0f) cardsReady = Time.unscaledTime + 2f;
+        if (Time.unscaledTime < cardsReady) return;
         string file = Path.Combine(cardFolder, "request.json");
         if (!File.Exists(file)) return;
         CardRequest request;
@@ -62,7 +69,7 @@ public sealed partial class StudioMotion
             return;
         }
         exportingCard = true;
-        StartCoroutine(ExportCard(request.id, Path.Combine(cardFolder, Path.GetFileName(request.card))));
+        StartCoroutine(ExportCard(request.id, Path.Combine(cardFolder, Path.GetFileName(request.card)), request.outfits ?? new int[0], request.coordinates ?? new string[0]));
     }
 
     private void CardAnswer(string id, string state, string message, string folder)
@@ -75,7 +82,7 @@ public sealed partial class StudioMotion
         catch (Exception error) { Logger.LogWarning("Card for Blender: " + error.Message); }
     }
 
-    private IEnumerator ExportCard(string id, string card)
+    private IEnumerator ExportCard(string id, string card, int[] outfits, string[] coordinates)
     {
         float started = Time.realtimeSinceStartup;
         OCIChar chara = null;
@@ -101,10 +108,25 @@ public sealed partial class StudioMotion
         if (problem == null)
         {
             for (float until = Time.realtimeSinceStartup + CardSettle; Time.realtimeSinceStartup < until;) yield return null;
-            CardAnswer(id, "working", "Exporting " + name, null);
+            for (int i = 0; i < outfits.Length && i < coordinates.Length && problem == null; i++)
+            {
+                if (String.IsNullOrEmpty(coordinates[i])) continue;
+                CardAnswer(id, "working", "Putting on clothes " + (i + 1) + " of " + outfits.Length, null);
+                try
+                {
+                    chara.SetCoordinateInfo((ChaFileDefine.CoordinateType)outfits[i], true);
+                    chara.LoadClothesFile(Path.Combine(cardFolder, Path.GetFileName(coordinates[i])));
+                }
+                catch (Exception error) { problem = "Some clothes could not be loaded: " + error.Message; Logger.LogError(error); }
+                for (float until = Time.realtimeSinceStartup + CardSettle; Time.realtimeSinceStartup < until;) yield return null;
+            }
+        }
+        if (problem == null)
+        {
+            CardAnswer(id, "working", "Exporting " + name + (outfits.Length > 1 ? " with " + outfits.Length + " outfits" : ""), null);
             SetStatus("Exporting " + name + " for Blender…");
             var result = new string[2];
-            yield return StartCoroutine(ExportCardModel(chara.charInfo, result));
+            yield return StartCoroutine(ExportCardModel(chara.charInfo, outfits, result));
             folder = result[0];
             problem = result[1];
         }
@@ -119,8 +141,8 @@ public sealed partial class StudioMotion
         SetStatus(problem ?? name + " is ready for Blender (" + seconds + ").");
     }
 
-    // The KKBP model through KKBP Studio Export, always in T-pose and with the outfit of the card. result: folder, problem.
-    private IEnumerator ExportCardModel(ChaControl character, string[] result)
+    // The KKBP model through KKBP Studio Export, always in T-pose and with those outfits, or the one it wears. result: folder, problem.
+    private IEnumerator ExportCardModel(ChaControl character, int[] outfits, string[] result)
     {
         PluginInfo info;
         if (!Chainloader.PluginInfos.TryGetValue("codex.kkbp.studioexport", out info) || info.Instance == null)
@@ -137,6 +159,12 @@ public sealed partial class StudioMotion
             result[1] = "KKBP Studio Export is not available (see the BepInEx log).";
             yield break;
         }
+        FieldInfo wanted = AccessTools.Field(type, "outfits");
+        if (wanted == null && outfits.Length > 0)
+        {
+            result[1] = "Choosing the outfits needs KKBP Studio Export 0.1.14 or newer.";
+            yield break;
+        }
         while ((bool)busy.GetValue(panel)) yield return null;
         // the ticks of its own panel are for what the user exports by hand
         var ticks = new Dictionary<FieldInfo, object>();
@@ -149,12 +177,14 @@ public sealed partial class StudioMotion
         }
         PatchConstraints();
         pauseConstraints = true;
+        if (wanted != null) wanted.SetValue(panel, outfits);
         last.SetValue(panel, null);
         IEnumerator run = null;
         try { run = (IEnumerator)export.Invoke(panel, new object[] { character }); }
         catch (Exception error) { result[1] = "KKBP: " + (error.InnerException ?? error).Message; }
         if (run != null) yield return ((MonoBehaviour)panel).StartCoroutine(run);
         pauseConstraints = false;
+        if (wanted != null) wanted.SetValue(panel, null);
         foreach (KeyValuePair<FieldInfo, object> tick in ticks) tick.Key.SetValue(panel, tick.Value);
         string done = last.GetValue(panel) as string;
         if (!String.IsNullOrEmpty(done)) result[0] = Path.GetFileName(done.Replace('\\', '/').TrimEnd('/'));

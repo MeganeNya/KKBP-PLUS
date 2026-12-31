@@ -10,10 +10,10 @@ A program works on Unity's axes and with the point at the origin, looking along 
 import math
 from functools import lru_cache
 
-from . import character_face, escenario_xukmi as xk
-from .escenario import NO_TILING, UNITY_TO_BLENDER, UV_SETS, linear_color, tiling
-from .escenario_luz import MORE_LIGHTS
-from .rutas import game_folder
+from . import character_face, scenery_xukmi as xk
+from .studio_scenery import NO_TILING, UNITY_TO_BLENDER, UV_SETS, linear_color, tiling
+from .scenery_light import MORE_LIGHTS
+from .game_paths import game_folder
 from .game_program import Unsupported, decode, run
 
 # the files of the game that have each shader, inside abdata
@@ -600,7 +600,7 @@ class Material(xk.Inputs):
         reach = g.f("MULTIPLY", g.f("SQRT", node.outputs["A"]), 0.2)        # 1 / range, from Unity's 25 / range^2
         cone = 1.0
         if source.data.type == "SPOT":
-            from .escenario_atenuacion import cone as spot
+            from .scenery_falloff import cone as spot
             cone = spot(g, source, g.v("NORMALIZE", offset))[1]
         return Lamp(f" {index}", offset, node.outputs["C"], node.outputs["E"], near=(reach, cone))
 
@@ -771,7 +771,7 @@ class Material(xk.Inputs):
             lamp = self.lamp
             return [1.0 if lamp is None or lamp.shade is None else self.number("shadow" + lamp.key, lambda _: lamp.shade, 0.0, 1.0)] * 4
         if name == "_LightTexture0":                # how a light with a place fades: Unity's table by the square of the distance
-            from .escenario_atenuacion import unity_radial
+            from .scenery_falloff import unity_radial
             lamp, key = self.lamp, "fading" + self.lamp.key
 
             def fading(writer):

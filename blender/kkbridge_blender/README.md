@@ -18,7 +18,11 @@ It brings the map, the items, the lights and their beams, the sky, the particles
 
 ![Inside a washing machine, in CharaStudio and in Blender](../../docs/img/kkbridge-bubbles.jpg)
 
-There is a button for each part too, always with pictures:
+## One export, many uses
+
+What **EXPORT ALL** wrote can come whole or in parts, and be mixed with what you already have.
+
+![The same export opened whole, only the dance, only the scenery, the dance in another scenery, and the dance on Nagi and on a character of another game](../../docs/img/kkbridge-parts.jpg)
 
 | Button | What it brings |
 |---|---|
@@ -27,7 +31,14 @@ There is a button for each part too, always with pictures:
 | **Choose the Timeline by its picture** | The movement of every character of the scene, on the ones of the file with the same name |
 | **Choose the take by its picture** | The movement of one character, on the one that is selected |
 
+- **The dance in another scenery**: open a scene with **Scenery** off, and then bring the scenery of another one.
+- **Another character with the dance**: select it, and choose the take of the scene.
+
 **F12 view** shows in the 3D view the same picture that the render gives.
+
+### The panel
+
+![The KKBridge panel in Blender, with each option numbered and explained](../../docs/img/panel-kkbridge.jpg)
 
 ## In motion
 
@@ -72,6 +83,8 @@ It is not the same pixel by pixel: soft shadows, blur and overlapping lights are
 
 ## Six looks for Cycles
 
+This is what we are most proud of. The characters of the game were made to be drawn flat. With these looks they get real light in Cycles: shadows of the sun, volume in the hair, soft skin and focus, and they still look like themselves. It is one button.
+
 ![The same character with the six looks](../../docs/img/kkbridge-looks-large.jpg)
 
 | Look | What it is |
@@ -97,24 +110,94 @@ They also work on a character imported only with KKBP. The lights are placed fro
 
 ## Drag and drop
 
-Drop a picture on the 3D view:
+A character card of Koikatsu is a PNG picture that also has **metadata**: all the data of the character, saved inside the same file. KKBridge reads it when you drop the card on Blender, so you do not have to export anything first.
 
-| Picture | What comes |
+![A card with metadata, dropped on the 3D view, and the character is there](../../docs/img/kkbridge-drop.jpg)
+
+The whole process:
+
+![CharaStudio open, the folder of the cards in Blender, a card dragged to the 3D view, the wait and the character](../../docs/img/kkbridge-drop-process.webp)
+
+1. **Open CharaStudio**, on any scene. It is the one that turns the card into a model. If it is closed, Blender tells you. [What works without it](../../docs/first-steps.md#when-do-i-need-charastudio).
+2. In Blender, **N > KKBridge > Open the pictures to drag** and choose **Character cards**. The folder opens. You can also drag from any other folder, or from Blender's own File Browser.
+3. Drag the card to the 3D view and let it go. While you hold it, Blender says *Bring from Koikatsu*.
+4. Wait. The panel and the bar at the bottom say what it is doing.
+5. The character is there. Press **Save on PC** if you want to use it in other files without CharaStudio.
+
+| What you drop | What comes |
 |---|---|
-| A character card | The character. CharaStudio has to be open: it exports the card on its own, and your scene does not change |
+| A character card, with its metadata | The character. CharaStudio exports it on its own, and your scene there does not change |
+| An outfit card (`UserData/coordinate`) | The clothes, on the selected character. [More below](#clothes-on-any-character) |
 | A picture of the characters or scenes you already exported | That character, or a menu: everything, one character, only the scenery or only the movement |
-| Any other | What Blender always does with it |
+| A picture without metadata of Koikatsu | What Blender always does with a picture |
+
+Some apps and web pages compress the pictures that you send, and the metadata is lost: only the drawing is left. Use the original file of the card.
 
 A character that comes from a card lives only in your .blend file. What was made to bring it is deleted when you close Blender, unless you press **Save on PC**.
+
+## Several characters at once
+
+**N > KKBridge > Export several cards** makes a row of characters without looking after it. CharaStudio has to be open. The [launcher](../../docs/launcher.md) does the same before you open Blender.
+
+1. **Choose cards**: one or many, by their picture.
+2. Say which outfits they bring:
+
+| Outfits | What comes |
+|---|---|
+| **Only the one on the card** | The outfit of the picture. It is the fastest |
+| **All their outfits** | Every one of the seven of the card. If two are the same, it comes once |
+| **Choose outfits** | The ones you tick: only school and swimsuit, or five of them. **Add clothes from a file** puts outfit cards on them too |
+
+3. **Add to the asset library** leaves them in Blender's Asset Browser, ready to drag to any file.
+4. Press **Export**.
+
+All the outfits come in **one** character, with one body and one skeleton. Only one is seen at a time, and **N > KKBridge > Clothes > Change outfit** changes it, also in the middle of a scene. Each outfit makes the file bigger, so bring only what you are going to use.
+
+## Clothes on any character
+
+Drag an outfit of Koikatsu onto a character and it wears it. The character can be from another game.
+
+![The free mannequin of Quaternius as it is, with the clothes of Nagi and with the stage dress of Chika, in the same moment of a dance](../../docs/img/kkbridge-clothes.jpg)
+
+*The free [mannequin of Quaternius](https://quaternius.com/packs/universalanimationlibrary2.html), with a face of ours, in the clothes of Nagi and of Chika. They follow the dance that it already had.*
+
+1. Open CharaStudio, on any scene. Your scene there does not change.
+2. In Blender, in **Object Mode**, drag an outfit from the asset library onto the character. The [launcher](../../docs/launcher.md#characters-and-outfits) makes that library. Without it, select the character and press **N > KKBridge > Clothes > Put on clothes**, or drop an outfit card from its folder.
+3. Wait about a minute and a half.
+
+| The character is | What happens |
+|---|---|
+| From Koikatsu | It is one more of its outfits, made with its own body. If Blender does not know its card, it asks for it once |
+| From another game | The clothes take the shape of its body and follow its bones. What it was wearing under them is put away, and its skin is seen again where the new clothes leave it in view. If they leave the hips or the chest bare, it keeps a piece of its own there |
+
+Nothing is deleted. **N > KKBridge > Clothes** has every outfit that it has worn, and **Its own clothes** leaves it as it was.
+
+It needs a body with arms, legs and a skeleton that [KK Sliders](../kk_sliders/README.md) understands. A very different body, or stiff parts like armour, can come through the clothes here and there.
 
 ## Characters of other games
 
 The take also goes on a character that is not from Koikatsu, with its face.
 
+![Nagi and a mannequin of another origin doing the same dance, with the same wink](../../docs/img/kkbridge-other-characters.webp)
+
+*The same take on Nagi, and on the free [mannequin of Quaternius](https://quaternius.com/packs/universalanimationlibrary2.html) with a face of ours. It winks when she does.*
+
 1. Select the character. **N → KKBridge** shows **Take on** with its name.
 2. Choose the take and press **Apply take**.
 
 It finds the bones on its own: Rigify, Auto-Rig Pro, Daz, Character Creator, Mixamo, Unreal, Source, VRM, MikuMikuDance and others, and by the shape of the body when the names say nothing. For the face it knows ARKit, Daz, Character Creator, MetaHuman, VRoid, VRChat and MMD, and what it does not find can be set by hand in a table. **Remove take** leaves the character as it was.
+
+## If something fails
+
+- **Open all does not find a character**: export the scene again with **EXPORT ALL**, which also writes the models.
+- **The materials look plain**: Blender did not find your game. Set `KKBP_GAME` to its folder.
+- **The lights look wrong after moving the camera**: press **Apply style** again.
+
+More in [Help](../../docs/help.md).
+
+## Whose work it is
+
+The movement comes from **[KKBridge, by rintrint](https://github.com/rintrint/KKBridge)**: the button **Export Timeline to VMD** and the way to read the Timeline are theirs. We added the exact capture of the bones and the face, the scenery, the looks and this add-on for Blender. Everybody else is in the [credits](../../CREDITS.md).
 
 ## The game's shaders come from your game
 

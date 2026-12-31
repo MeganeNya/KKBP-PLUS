@@ -1,7 +1,7 @@
 """The face as the game draws it, in what a material alone cannot say.
 
 - Gaze: the game moves the iris with the tiling and offset of its textures. KKBridge animates them on KKBP's
-  materials (face_companion); animate() does the same on Studio's (personaje_shaders).
+  materials (face_companion); animate() does the same on Studio's (character_shaders).
 - Drawings inside the iris: the eye patterns "Star Pupils" and "Heart Pupils" lay a texture over the iris
   (ChaControl.ChangeEyesPtn: _expression, and _exppower 1; 0 with every other pattern). The capture has the
   pattern of every frame and KKBP's export has the textures.
@@ -101,7 +101,7 @@ def capture(path):
 # ---------------------------------------------------------------- the iris of Studio's materials
 
 def is_iris(info):
-    from .escenario_koikatsu import COMPATIBLE
+    from .scenery_koikatsu import COMPATIBLE
     return COMPATIBLE.get(info['shader'], info['shader']) == FACE[1]
 
 
@@ -129,10 +129,10 @@ def gaze_node(g, prop, lane, value):
 
 
 def iris_materials(rig):
-    from . import escenario, personaje_shaders as ps
+    from . import studio_scenery, character_shaders as ps
 
     def iris(material):
-        return material and material.get(RENDERER) and escenario.UNITY in material and is_iris(json.loads(material[escenario.UNITY]))
+        return material and material.get(RENDERER) and studio_scenery.UNITY in material and is_iris(json.loads(material[studio_scenery.UNITY]))
     found = {}
     for obj in ps.meshes_of(rig):
         for slot in obj.material_slots:
@@ -161,7 +161,7 @@ def tiling(tree, node):
 
 def still(rig):
     """The irises as they were in the export: no movement."""
-    from . import escenario
+    from . import studio_scenery
     for material in iris_materials(rig):
         tree = material.node_tree
         if tree.animation_data and tree.animation_data.action:
@@ -169,7 +169,7 @@ def still(rig):
             tree.animation_data_clear()
             if action.users == 0:
                 bpy.data.actions.remove(action)
-        info = json.loads(material[escenario.UNITY])
+        info = json.loads(material[studio_scenery.UNITY])
         moved = any(node.type == 'VALUE' and node.label.startswith(GAZE) for node in tree.nodes)
         for node in list(tree.nodes):
             entry = info['texturas'].get(node.label) if node.type == 'TEX_IMAGE' and not moved else None
@@ -187,9 +187,9 @@ def still(rig):
 
 def animate(rig):
     """The take's gaze and iris drawings on Studio's materials. Returns how many eyes move."""
-    from . import toma_kkbp, personaje_shaders as ps
+    from . import kkbp_take, character_shaders as ps
     still(rig)
-    state = json.loads(rig.get(toma_kkbp.STATE, '{}'))
+    state = json.loads(rig.get(kkbp_take.STATE, '{}'))
     take = state.get('take')
     materials = iris_materials(rig)
     if not materials or not take or not Path(take).is_file():
@@ -213,8 +213,8 @@ def animate(rig):
                     target[index] = values[0]
                 return
             if bag is None:
-                _, bag = toma_kkbp.new_channelbag(tree, 'NODETREE', f'{material.name} · gaze')
-            toma_kkbp.write_curve(bag, socket.path_from_id('default_value'), index or 0,
+                _, bag = kkbp_take.new_channelbag(tree, 'NODETREE', f'{material.name} · gaze')
+            kkbp_take.write_curve(bag, socket.path_from_id('default_value'), index or 0,
                                   [float(v) for v in values], interpolation)
 
         moved = any(node.type == 'VALUE' and node.label.startswith(GAZE) for node in tree.nodes)
@@ -428,7 +428,7 @@ def over_group(obj, materials):
 
 def over_fringe(rig, assigned, shown):
     """assigned: mesh -> {slot: dumped material}; shown: mesh -> does Studio draw it. Returns the new objects."""
-    from .escenario_koikatsu import COMPATIBLE
+    from .scenery_koikatsu import COMPATIBLE
     remove_over(rig)
 
     def shader(info):

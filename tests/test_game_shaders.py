@@ -20,7 +20,7 @@ package = types.ModuleType("kkbridge_blender")          # its modules, without t
 package.__path__ = [str(ADDON)]
 sys.modules["kkbridge_blender"] = package
 import node_values
-S, E, P, xk = (importlib.import_module("kkbridge_blender." + n) for n in ("game_shaders", "escenario", "game_program", "escenario_xukmi"))
+S, E, P, xk = (importlib.import_module("kkbridge_blender." + n) for n in ("game_shaders", "studio_scenery", "game_program", "scenery_xukmi"))
 
 POINTS, rng = 60, random.Random(5)
 AXES = np.array([[E.UNITY_TO_BLENDER[i][j] for j in range(3)] for i in range(3)])

@@ -16,7 +16,7 @@ using UObject = UnityEngine.Object;
 
 namespace KKBPStudio
 {
-    [BepInPlugin("codex.kkbp.studioexport", "KKBP Studio Export", "0.1.13")]
+    [BepInPlugin("codex.kkbp.studioexport", "KKBP Studio Export", "0.1.14")]
     [BepInDependency("kkbp.kkbpexporter")]
     [BepInProcess("CharaStudio.exe")]
     public class Plugin : BaseUnityPlugin
@@ -34,6 +34,10 @@ namespace KKBPStudio
         static List<ExcelData.Param> eyebrowList, mouthList;
         bool freezePose, freezeShapes, variations, hitMeshes;
         string stage;
+        // Outfits of the card to put in the model, one "Outfit NN" folder each. Whoever starts the export sets it (KKBridge, with the
+        // ticks of its panel); empty: only the one the character wears. The first one is worn while the body is exported.
+        int[] outfits;
+        const float OutfitSettle = 3f;      // the plugins finish dressing the character some frames after the change
         RectTransform findButton, pmxButton;
         Texture2D toolbarTexture;
         Sprite toolbarSprite;
@@ -352,69 +356,106 @@ namespace KKBPStudio
             busy = true;
             status = "Preparing export...";
             yield return null;
-            Snapshot snapshot = null;
-            BakeIsolation isolation = null;
             object builder = null;
-            string failure = null;
-            try
+            string failure = null, report = "";
+            bool clean = true;
+            int worn = cha.fileStatus.coordinateType, count = cha.chaFile.coordinate.Length;
+            int[] list = (outfits ?? new int[0]).Where(o => o >= 0 && o < count).Distinct().ToArray();
+            if (list.Length == 0) list = new[] { worn };
+            // Each round: the outfit to wear, and KKBP's passes with it (an outfit, or the one after the last for the body).
+            // Between rounds the scene is as it was, so the game and its plugins can dress the character.
+            var rounds = new List<int[]>();
+            int body = list.Length == 1 ? list[0] + 1 : count;
+            if (list.Length == 1) rounds.Add(new[] { list[0], list[0], body });
+            else
             {
+                foreach (int outfit in list) rounds.Add(new[] { outfit, outfit });
+                rounds.Add(new[] { list[0], body });
+            }
+            for (int round = 0; round < rounds.Count && failure == null; round++)
+            {
+                int[] passes = rounds[round];
+                if (cha.fileStatus.coordinateType != passes[0])
+                {
+                    status = "Changing to outfit " + (passes[0] + 1) + "...";
+                    try { cha.ChangeCoordinateTypeAndReload((ChaFileDefine.CoordinateType)passes[0]); }
+                    catch (Exception e) { failure = e.ToString(); stage = status; break; }
+                    for (float until = Time.realtimeSinceStartup + OutfitSettle; Time.realtimeSinceStartup < until;) yield return null;
+                }
+                Snapshot snapshot = null;
+                BakeIsolation isolation = null;
                 try
                 {
-                    stage = "Prepare folder";
-                    string safe = String.Join("_", cha.chaFile.parameter.fullname.Split(Path.GetInvalidFileNameChars()));
-                    lastFolder = Path.Combine(Path.Combine(Paths.GameRootPath, "Export_PMX"), DateTime.Now.ToString("yyyyMMddHHmmssfff") + "_Studio_" + safe);
-                    lastFolder = lastFolder.Replace('\\', '/');
-                    Directory.CreateDirectory(lastFolder);
-                    stage = "Save scene state";
-                    snapshot = new Snapshot(cha);
-                    Target = cha;
-                    bodyTop = cha.GetComponentsInChildren<Transform>(true).Where(t => t.name == "BodyTop").Select(t => t.gameObject).FirstOrDefault();
-                    if (bodyTop == null) throw new Exception("BodyTop of the selected character was not found.");
-                    snapshot.Prepare();
-                    isolation = new BakeIsolation(cha);
-                    BakeIsolation.Current = isolation;
-                    stage = "Load the maker's expression lists";
-                    eyebrowList = ChaListControl.LoadExcelData("custom/customscenelist.unity3d", "cus_eb_ptn", 0, 0);
-                    mouthList = ChaListControl.LoadExcelData("custom/customscenelist.unity3d", "cus_m_ptn", 0, 0);
-                    if (eyebrowList == null || mouthList == null) throw new Exception("The original expression lists could not be loaded.");
-                    stage = "Prepare T-pose";
-                    if (!freezePose) PrepareTpose(cha);
-                    stage = "Create KKBP exporter";
-                    builder = Activator.CreateInstance(BuilderType, true);
-                    Field(builder, "exportAll", variations);
-                    Field(builder, "exportHitBoxes", hitMeshes);
-                    Field(builder, "exportWithEnabledShapekeys", freezeShapes);
-                    Field(builder, "exportCurrentPose", freezePose);
-                    Field(builder, "baseSavePath", lastFolder + "/");
-                    Static("pmxFile", null);
-                    stage = "CollectIgnoreList";
-                    Call(builder, "CollectIgnoreList");
-                    stage = "CreateCharacterInfoData";
-                    Call(builder, "CreateCharacterInfoData");
-                    stage = "Save KKBP settings";
-                    var configType = typeof(PmxExpoter).Assembly.GetType("KKBPExporterConfig", true);
-                    var config = Activator.CreateInstance(configType);
-                    Field(config, "exportAllOutfits", false);
-                    Field(config, "exportAllVariations", variations);
-                    Field(config, "exportHitBoxes", hitMeshes);
-                    Field(config, "exportCurrentPose", freezePose);
-                    Field(config, "exportWithEnabledShapekeys", freezeShapes);
-                    Field(config, "exportWithoutPhysics", true);
-                    MethodInfo exportConfig = BuilderType.GetMethod("ExportDataToJson", BF).MakeGenericMethod(configType);
-                    exportConfig.Invoke(builder, new object[] { config, "KK_KKBPExporterConfig.json" });
-                }
-                catch (Exception e) { failure = e.ToString(); }
-                if (failure == null)
-                {
-                    int coordinate = (int)cha.fileStatus.coordinateType;
-                    Static("minCoord", coordinate); Static("maxCoord", coordinate + 1);
-                    for (int pass = coordinate; pass <= coordinate + 1; pass++)
+                    try
                     {
+                        if (round == 0)
+                        {
+                            stage = "Prepare folder";
+                            string safe = String.Join("_", cha.chaFile.parameter.fullname.Split(Path.GetInvalidFileNameChars()));
+                            lastFolder = Path.Combine(Path.Combine(Paths.GameRootPath, "Export_PMX"), DateTime.Now.ToString("yyyyMMddHHmmssfff") + "_Studio_" + safe);
+                            lastFolder = lastFolder.Replace('\\', '/');
+                            Directory.CreateDirectory(lastFolder);
+                        }
+                        stage = "Save scene state";
+                        snapshot = new Snapshot(cha);
+                        Target = cha;
+                        bodyTop = cha.GetComponentsInChildren<Transform>(true).Where(t => t.name == "BodyTop").Select(t => t.gameObject).FirstOrDefault();
+                        if (bodyTop == null) throw new Exception("BodyTop of the selected character was not found.");
+                        snapshot.Prepare();
+                        isolation = new BakeIsolation(cha);
+                        BakeIsolation.Current = isolation;
+                        stage = "Load the maker's expression lists";
+                        eyebrowList = ChaListControl.LoadExcelData("custom/customscenelist.unity3d", "cus_eb_ptn", 0, 0);
+                        mouthList = ChaListControl.LoadExcelData("custom/customscenelist.unity3d", "cus_m_ptn", 0, 0);
+                        if (eyebrowList == null || mouthList == null) throw new Exception("The original expression lists could not be loaded.");
+                        stage = "Prepare T-pose";
+                        if (!freezePose) PrepareTpose(cha);
+                        if (round == 0)
+                        {
+                            stage = "Create KKBP exporter";
+                            builder = Activator.CreateInstance(BuilderType, true);
+                            Field(builder, "exportAll", variations);
+                            Field(builder, "exportHitBoxes", hitMeshes);
+                            Field(builder, "exportWithEnabledShapekeys", freezeShapes);
+                            Field(builder, "exportCurrentPose", freezePose);
+                            Field(builder, "baseSavePath", lastFolder + "/");
+                            Static("pmxFile", null);
+                            stage = "CollectIgnoreList";
+                            Call(builder, "CollectIgnoreList");
+                            stage = "CreateCharacterInfoData";
+                            Call(builder, "CreateCharacterInfoData");
+                            stage = "Save KKBP settings";
+                            var configType = typeof(PmxExpoter).Assembly.GetType("KKBPExporterConfig", true);
+                            var config = Activator.CreateInstance(configType);
+                            Field(config, "exportAllOutfits", list.Length > 1);
+                            Field(config, "exportAllVariations", variations);
+                            Field(config, "exportHitBoxes", hitMeshes);
+                            Field(config, "exportCurrentPose", freezePose);
+                            Field(config, "exportWithEnabledShapekeys", freezeShapes);
+                            Field(config, "exportWithoutPhysics", true);
+                            MethodInfo exportConfig = BuilderType.GetMethod("ExportDataToJson", BF).MakeGenericMethod(configType);
+                            exportConfig.Invoke(builder, new object[] { config, "KK_KKBPExporterConfig.json" });
+                            Static("minCoord", list[0]); Static("maxCoord", body);
+                        }
+                        else
+                        {
+                            // KKBP prepares the camera that draws the textures only once, when it has not noted how it was
+                            // before; here it was already put back after the previous outfit, so it has to do it again.
+                            ((IList)BuilderType.GetField("recoverInfos", BF).GetValue(builder)).Clear();
+                            var square = BuilderType.GetField("square", BF).GetValue(builder) as UObject;
+                            if (square != null) UObject.Destroy(square);
+                        }
+                    }
+                    catch (Exception e) { failure = e.ToString(); }
+                    for (int step = 1; step < passes.Length && failure == null; step++)
+                    {
+                        int pass = passes[step];
                         Static("nowCoordinate", pass);
-                        status = pass == coordinate ? "Exporting clothes and accessories..." : "Exporting body and textures...";
+                        status = pass == body ? "Exporting body and textures..." : "Exporting clothes and accessories..."
+                            + (list.Length > 1 ? " " + (round + 1) + " of " + list.Length : "");
                         stage = status;
                         yield return null;
-                        if (pass == coordinate && savePreview.Value)
+                        if (round == 0 && pass == list[0] && savePreview.Value)
                         {
                             try { SavePreview(cha, Path.Combine(lastFolder, "preview.png")); }
                             catch (Exception e) { Logger.LogWarning("No preview: " + e.Message); }
@@ -434,30 +475,41 @@ namespace KKBPStudio
                         string message = (string)BuilderType.GetField("msg", BF).GetValue(builder);
                         if (!String.IsNullOrEmpty(message.Trim())) { failure = message; break; }
                     }
-                    if (failure == null)
+                    if (failure == null && round == rounds.Count - 1)
                     {
                         try
                         {
                             stage = "ExportAllDataLists";
                             Call(builder, "ExportAllDataLists");
-                            if (!File.Exists(Path.Combine(lastFolder, "model.pmx")) || !File.Exists(Path.Combine(Path.Combine(lastFolder, "Outfit " + coordinate.ToString("00")), "model.pmx")))
+                            if (!File.Exists(Path.Combine(lastFolder, "model.pmx"))
+                                || list.Any(o => !File.Exists(Path.Combine(Path.Combine(lastFolder, "Outfit " + o.ToString("00")), "model.pmx"))))
                                 throw new Exception("The body and clothes PMX files were not created.");
                         }
                         catch (Exception e) { failure = e.ToString(); }
                     }
                 }
+                finally
+                {
+                    if (failure != null || round == rounds.Count - 1)
+                    {
+                        try { CleanupTemporary(builder); }
+                        catch (Exception e) { Logger.LogWarning(e); }
+                    }
+                    BakeIsolation.Current = null;
+                    try { if (isolation != null) isolation.Restore(); }
+                    catch (Exception e) { Logger.LogError("Camera restore: " + e.Message); }
+                    try { if (snapshot != null) snapshot.Restore(); }
+                    catch (Exception e) { failure = (failure ?? "") + "\nRestore: " + e; Logger.LogError(e); }
+                    Target = null; bodyTop = null; eyebrowList = null; mouthList = null;
+                    if (isolation != null && (round == 0 || !isolation.Clean)) { report = isolation.Report; clean = clean && isolation.Clean; }
+                }
             }
-            finally
+            if (cha != null && cha.fileStatus.coordinateType != worn)
             {
-                try { CleanupTemporary(builder); }
-                catch (Exception e) { Logger.LogWarning(e); }
-                BakeIsolation.Current = null;
-                try { if (isolation != null) isolation.Restore(); }
-                catch (Exception e) { Logger.LogError("Camera restore: " + e.Message); }
-                try { if (snapshot != null) snapshot.Restore(); }
-                catch (Exception e) { failure = (failure ?? "") + "\nRestore: " + e; Logger.LogError(e); }
-                Target = null; bodyTop = null; eyebrowList = null; mouthList = null; busy = false;
+                try { cha.ChangeCoordinateTypeAndReload((ChaFileDefine.CoordinateType)worn); }
+                catch (Exception e) { Logger.LogError("The outfit could not be put back: " + e.Message); }
             }
+            busy = false;
             if (failure != null)
             {
                 failure = "Stage: " + stage + "\n" + failure;
@@ -467,12 +519,13 @@ namespace KKBPStudio
             }
             else
             {
-                File.WriteAllText(Path.Combine(lastFolder, "STUDIO_EXPORT.txt"), "KKBP Studio Export 0.1.13\nBackend KKBP Exporter 5.06; pose " + (freezePose ? "current" : "T-pose") + ".\nImport model.pmx of the main folder with KKBP in Blender.\n" +
-                    "Background of the _light and _dark textures: " + isolation.Report + "\n");
-                status = isolation.Clean ? "Export finished. Scene restored."
+                File.WriteAllText(Path.Combine(lastFolder, "STUDIO_EXPORT.txt"), "KKBP Studio Export 0.1.14\nBackend KKBP Exporter 5.06; pose " + (freezePose ? "current" : "T-pose") + ".\nImport model.pmx of the main folder with KKBP in Blender.\n" +
+                    "Outfits: " + String.Join(", ", list.Select(o => o.ToString("00")).ToArray()) + "\n" +
+                    "Background of the _light and _dark textures: " + report + "\n");
+                status = clean ? "Export finished. Scene restored."
                     : "Finished with a WARNING: the textures came out without transparency. Details: STUDIO_EXPORT.txt";
                 Logger.LogInfo(lastFolder);
-                if (!isolation.Clean) Logger.LogMessage("KKBP, _light/_dark textures: " + isolation.Report);
+                if (!clean) Logger.LogMessage("KKBP, _light/_dark textures: " + report);
             }
         }
 

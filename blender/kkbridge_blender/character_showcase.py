@@ -8,7 +8,7 @@ real lights shape the character and only a base of drawn colour stays, so shadow
 - the scene's glowing items shine more and light what is around them;
 - the camera focuses on the eyes, with wide bloom and more contrast.
 
-It is built on Anime mode (face normals, separated layers, Studio's ink), and personaje_anime.restore() removes both.
+It is built on Anime mode (face normals, separated layers, Studio's ink), and character_toon.restore() removes both.
 
 The other finished styles, Reference (character_reference) and Manual (character_manual), are a Look for apply():
 their own shaders, lamps and picture on the same construction.
@@ -22,10 +22,10 @@ from typing import NamedTuple
 import bpy
 from mathutils import Matrix, Vector
 
-from . import personaje_anime as anime
-from . import personaje_color as color
-from .personaje_anime import ANIME, G, HEADS, LAMP, PBR, POWER, ROLE, STYLE
-from .personaje_pbr import ORIGINAL
+from . import character_toon as anime
+from . import character_colour as color
+from .character_toon import ANIME, G, HEADS, LAMP, PBR, POWER, ROLE, STYLE
+from .character_pbr import ORIGINAL
 
 NAME = 'SHOWCASE'
 FINISHED = {NAME: 'Showcase', 'REFERENCE': 'Reference', 'MANUAL': 'Manual'}   # the styles made here, as in the panel
@@ -53,7 +53,7 @@ class Look(NamedTuple):
     eye: object = None
     plan: object = None         # the lamps, as plan()
     dials: object = None        # called with (g, bsdf) once a material is ready
-    light: str = 'ESCENA'       # personaje_anime.LIGHTS
+    light: str = 'ESCENA'       # character_toon.LIGHTS
     side: float = 1.            # -1: key light from the right of the shot
     accents: object = None      # colours of the two rim lights; None: the scene's
     power: dict = {}            # role of a lamp -> times its designed energy
@@ -63,7 +63,7 @@ class Look(NamedTuple):
     bloom: float = 1.
     eased: bool = True          # less bloom in a very bright scene
     vignette: float = 1.
-    contrast: str = 'vistoso'   # escenario_post.AGX_LOOKS
+    contrast: str = 'vistoso'   # scenery_post.AGX_LOOKS
     dark: float = 0.            # how much darker everything behind the characters gets
 
 
@@ -261,21 +261,21 @@ def restyle(source, shine, accents, tint=(1., 1., 1.), look=Look()):
 # ---------------------------------------------------------------- light
 
 def scene_data(root):
-    from . import escenario
+    from . import studio_scenery
     if root is None:
         return {}
     try:
-        return json.loads((Path(bpy.path.abspath(root[escenario.PROP])) / 'escena.json').read_text(encoding='utf-8-sig'))
+        return json.loads((Path(bpy.path.abspath(root[studio_scenery.PROP])) / 'escena.json').read_text(encoding='utf-8-sig'))
     except (OSError, ValueError, KeyError):
         return {}
 
 
 def accent_colours(root):
     """Two rim colours: the strongest cool and the strongest warm hue among Studio's lamps."""
-    from . import escenario
+    from . import studio_scenery
     best = {}
     for info in scene_data(root).get('luces') or []:
-        tone = escenario.linear_color(info['color'])[:3]
+        tone = studio_scenery.linear_color(info['color'])[:3]
         hue, saturation, _ = colorsys.rgb_to_hsv(*(min(max(c, 0.), 1.) for c in tone))
         if not info.get('activa', True) or saturation < .35:
             continue
@@ -310,7 +310,7 @@ def plan(right, up, back, accents, tint):
 
 def lamps(scene, rig, meshes, lights):
     """Puts the lamps of a plan around the character, for it alone."""
-    from .escenario_luz import linked
+    from .scenery_light import linked
     head = head_of(rig)
     if head is None or not lights:
         return
@@ -338,18 +338,18 @@ def lamp_power(scene, power):
 
 def neon(root, amount):
     """The glow of the scenery's items (light sticks, signs) times amount, for the camera and for the scene. Live."""
-    from . import escenario
+    from . import studio_scenery
     if root is None:
         return 0
     count = 0
     for material in {slot.material for obj in root.all_objects if obj.type == 'MESH' for slot in obj.material_slots}:
-        if material is None or escenario.UNITY not in material:
+        if material is None or studio_scenery.UNITY not in material:
             continue
         if NEON in material and NEON in material.node_tree.nodes:
             material.node_tree.nodes[NEON].inputs[1].default_value = amount
             count += 1
             continue
-        info = json.loads(material[escenario.UNITY])
+        info = json.loads(material[studio_scenery.UNITY])
         if not info['shader'].startswith('Shader Forge/main_item') or info['valores'].get('_EmissionPower', 0) <= 0:
             continue
         bsdf = next((n for n in material.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
@@ -450,9 +450,9 @@ def measured(path, changed):
 
 def brightness(root):
     """measured() on Studio's preview of the scene; an ordinary scene when there is none."""
-    from . import escenario
+    from . import studio_scenery
     if root is not None:
-        folder = Path(bpy.path.abspath(root[escenario.PROP]))
+        folder = Path(bpy.path.abspath(root[studio_scenery.PROP]))
         for path in (folder / 'preview.png', folder.parent / 'preview.png'):
             if path.is_file():
                 return measured(str(path), path.stat().st_mtime)
@@ -472,7 +472,7 @@ def darkness_for(root, amount):
 def backdrop(scene, amount):
     """Darkens all but the characters, in the compositor: skies and signs that no lamp lights too. It falls by its
     own brightness, so lit whites stay and every hue is kept. Live."""
-    from . import escenario_post as post
+    from . import scenery_post as post
     tree = scene.compositing_node_group
     if tree is None:
         return
@@ -508,7 +508,7 @@ def backdrop(scene, amount):
 
 
 def darker(scene, root, amount):
-    """Less light on the scenery and a darker picture behind the characters. After personaje_anime.apply, which
+    """Less light on the scenery and a darker picture behind the characters. After character_toon.apply, which
     leaves the scene's own light as it was."""
     amount = darkness_for(root, amount)
     if amount > 0:
@@ -519,7 +519,7 @@ def darker(scene, root, amount):
 
 def picture(scene, root, look=None):
     """The compositor again: wide bloom and AgX with more contrast, or Cycles' usual one without a look."""
-    from . import character_kkbp, escenario, escenario_post
+    from . import character_kkbp, studio_scenery, scenery_post
     data = scene_data(root)
     alone = character_kkbp.without_scene(scene) and character_kkbp.SAVED in scene
     if not data and not alone:
@@ -531,14 +531,14 @@ def picture(scene, root, look=None):
         bloom, vignette = ALONE if alone else (bloom_for(root) if look.eased else BLOOM[0], VIGNETTE)
         style = dict(bloom=bloom * look.bloom, vignette=vignette * look.vignette, look=look.contrast)
     if alone:
-        escenario_post.build_improved(scene, **style)
+        scenery_post.build_improved(scene, **style)
     else:
         effects = dict((data.get('camara') or {}).get('efectos') or {})
         if look is not None and look.blur > 0:
             # the camera already blurs for real: Studio's own blur on top veils the character and frays its edge
             effects.pop('profundidad_campo', None)
-        escenario_post.build_improved(
-            scene, exposure=0., data=data, folder=root[escenario.PROP], camera_effects=effects,
+        scenery_post.build_improved(
+            scene, exposure=0., data=data, folder=root[studio_scenery.PROP], camera_effects=effects,
             filter_scenery=getattr(getattr(scene, 'kkbridge_escenario', None), 'scenery_filter', 1.), **style)
     if old is not None and old != scene.get(character_kkbp.SAVED_COMPOSITOR) and old != scene.compositing_node_group \
             and old.users == 0:
@@ -566,12 +566,12 @@ def focus_on(scene, rig, blur):
 
 def apply(scene, rig, root=None, shine=.6, look=Look()):
     """Returns (materials, notes)."""
-    from . import personaje_pbr
+    from . import character_pbr
     count, notes = anime.apply(scene, rig, root, look.light, shine, side=look.side)
     if not count:
         return count, notes
     accents, tint = look.accents or accent_colours(root), light_tint(scene)
-    meshes, made = personaje_pbr.rig_meshes(scene, rig), {}
+    meshes, made = character_pbr.rig_meshes(scene, rig), {}
     for obj in meshes:
         for slot in obj.material_slots:
             drawn = slot.material
@@ -587,7 +587,7 @@ def apply(scene, rig, root=None, shine=.6, look=Look()):
     rig[STYLE] = [look.name, str(shine)]
     lights = (look.plan or plan)(*anime.camera_axes(scene), accents, tint)
     if lights:   # they replace the soft fill light
-        personaje_pbr.fill_visibility(rig, False)
+        character_pbr.fill_visibility(rig, False)
         lamps(scene, rig, meshes, lights)
     lamp_power(scene, look.power)
     if look.outline != 1.:
@@ -603,14 +603,14 @@ def apply(scene, rig, root=None, shine=.6, look=Look()):
 
 
 def finish_off(scene):
-    """Called by personaje_anime.restore once no character with a finished style is left."""
+    """Called by character_toon.restore once no character with a finished style is left."""
     if CAMERA not in scene and CHANGED not in scene:   # files saved before 0.19 only have the first
         return
-    from . import escenario
+    from . import studio_scenery
     focus_off(scene)
     if CHANGED in scene:
         del scene[CHANGED]
-    root = next(iter(escenario.scenario_tree(scene)[0]), None)
+    root = next(iter(studio_scenery.scenario_tree(scene)[0]), None)
     if root is not None:
         neon_off(root)
     picture(scene, root)

@@ -7,7 +7,7 @@ What those pictures share, and what this changes over Showcase:
 - cloth with lavender shadows and a soft sheen at the edges.
 Everything else (eyes, ink, focus) is Showcase's: see character_showcase.
 """
-from . import character_showcase as showcase, personaje_anime as anime
+from . import character_showcase as showcase, character_toon as anime
 
 
 def two_rims(g, normal, accents, amount, low, high):

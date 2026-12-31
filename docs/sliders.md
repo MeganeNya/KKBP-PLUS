@@ -37,7 +37,11 @@ It needs an export made in CharaStudio with the plugins of this repository: [Stu
 1. Select the character and press **Enable sliders**. It finds the bones on its own, whatever their names are.
 2. Move the sliders. They start at the shape that the character has, and the arrows bring it back.
 
-The face sliders appear when the character has a face: this mannequin only has the ones of the body.
+The face sliders appear when the character has a face. We put one on the same mannequin, with eyes, brows and mouth:
+
+![The face of the mannequin while five of its sliders move](img/kk-sliders-face.webp)
+
+*Eye size, eye rotation, eyebrow angle, jaw width and mouth width.*
 
 KK Sliders needs your Koikatsu once, to read the tables of the sliders: install [Studio Poses](poses-and-animations.md) and open CharaStudio. After that it works on its own.
 

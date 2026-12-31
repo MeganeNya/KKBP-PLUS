@@ -54,10 +54,10 @@ def picture(collection, file):
         bpy.data.images.remove(image)
 
 
-def make(escenario, luz, folder, name, target, catalog_id):
+def make(studio_scenery, luz, folder, name, target, catalog_id):
     """One map, in a file of its own. Returns how many of its objects came out."""
     bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=True)
-    root, data, camera = escenario.import_scenario(bpy.context, folder, "original", animation=False)
+    root, data, camera = studio_scenery.import_scenario(bpy.context, folder, "original", animation=False)
     if root.get("kk_mapa_ausente") or not root.get("kk_objetos_importados"):
         raise ValueError("it came out empty")
     off = [c for c in root.children if c.name.startswith("Lights off")]
@@ -102,7 +102,7 @@ def main():
 
     try:
         package = next(name for name in bpy.context.preferences.addons.keys() if name.split(".")[-1] == "kkbridge_blender")
-        escenario, luz = (importlib.import_module(f"{package}.{name}") for name in ("escenario", "escenario_luz"))
+        studio_scenery, luz = (importlib.import_module(f"{package}.{name}") for name in ("studio_scenery", "scenery_light"))
         library, source = Path(settings["library"]), Path(settings["source"])
         library.mkdir(parents=True, exist_ok=True)
         for other in bpy.context.preferences.filepaths.asset_libraries:     # its catalogs would be mixed with the ones of that library
@@ -115,7 +115,7 @@ def main():
             while target.exists():          # another map with that name: neither is lost
                 target, again = library / CATALOG / f"{file_name(name)} {again}.blend", again + 1
             try:
-                make(escenario, luz, source / key, name, target, catalog_id)
+                make(studio_scenery, luz, source / key, name, target, catalog_id)
                 made += 1
             except Exception as error:      # one that fails must not stop the others
                 traceback.print_exc()
