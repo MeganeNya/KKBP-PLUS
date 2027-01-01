@@ -125,7 +125,7 @@ It works because the pictures of Koikatsu are more than a picture: the data of t
 | A **character** | `UserData/chara` | The character. While it comes, Blender asks which look you want | Open |
 | An **outfit** | `UserData/coordinate` | The clothes, on the character that is **selected**. [More](#clothes-on-any-character) | Open |
 | A **scene** | `UserData/Studio/scene` | A menu: everything, one character, only the scenery or only the motion | It has to be exported once. Then closed |
-| Another picture | Anywhere | What Blender always does with a picture | |
+| A picture **without** that data: a photo, a render, a screenshot | Anywhere | Nothing of Koikatsu. Blender adds it as an image, as it always does. [It was a card, and only a picture came](#if-only-a-picture-comes) | |
 
 You do not have to look for the folders: **N > KKBridge > Open the pictures to drag** opens the one you choose.
 
@@ -178,18 +178,65 @@ Drag an outfit of Koikatsu onto a character and it wears it. The character can b
 
 *The free [mannequin of Quaternius](https://quaternius.com/packs/universalanimationlibrary2.html), with a face of ours, in the clothes of Nagi and of Chika. They follow the dance that it already had.*
 
-1. Open CharaStudio, on any scene. Your scene there does not change.
-2. In Blender, in **Object Mode**, drag an outfit from the asset library onto the character. The [launcher](../../docs/launcher.md#characters-and-outfits) makes that library. Without it, select the character and press **N > KKBridge > Clothes > Put on clothes**, or drop an outfit card from its folder.
-3. Wait about a minute.
+### Put them on
+
+![In Blender: an outfit card is dragged from its folder to the 3D view, the Clothes panel says that CharaStudio is making it, and the mannequin wears it](../../docs/img/clothes-drop.webp)
+
+*Blender's own window. The minute of waiting is cut.*
+
+1. Open **CharaStudio**, on any scene. Your scene there does not change.
+2. In Blender, in **Object Mode**, click the character.
+3. Drag an outfit card from `UserData/coordinate` to the 3D view. You can also press **N > KKBridge > Clothes > Put on clothes**, or drag it from the asset library that the [launcher](../../docs/launcher.md#characters-and-outfits) makes.
+4. Wait about a minute. The panel **Clothes** says what it is doing.
 
 | The character is | What happens |
 |---|---|
 | From Koikatsu | It is one more of its outfits, made with its own body. If Blender does not know its card, it asks for it once |
-| From another game | The clothes take the shape of its body and follow its bones. What it was wearing under them is put away, and its skin is seen again where the new clothes leave it in view. If they leave the hips or the chest bare, it keeps a piece of its own there |
+| From another game | The clothes take the shape of its body and follow its bones: [how](#how-the-clothes-get-to-another-body). What it was wearing under them is put away, and its skin is seen again where the new clothes leave it in view. If they leave the hips or the chest bare, it keeps a piece of its own there |
 
 The clothes take the look of the character: if it is in Showcase, they come in Showcase. [Which look do they take?](../../docs/clothes-and-looks.md#which-look-do-the-clothes-take)
 
-Nothing is deleted. **N > KKBridge > Clothes** has every outfit that it has worn, and **Its own clothes** leaves it as it was. To take off only the skirt, the shoes or a tail, press **Split into parts**: [how](../../docs/clothes-and-looks.md#take-off-one-part).
+Nothing is deleted. **N > KKBridge > Clothes** has every outfit that it has worn, and **Its own clothes** leaves it as it was.
+
+### Take off one part
+
+![In Blender: Split into parts is pressed, the boots are clicked on the character and taken off, and then the glasses](../../docs/img/clothes-pick-part.webp)
+
+Press **Split into parts**. Then click the part on the character, in Object Mode, and press **Take off**. [More](../../docs/clothes-and-looks.md#take-off-one-part)
+
+### How the clothes get to another body
+
+This is what happens in that minute, when the character is not from Koikatsu. These pictures are the real steps, stopped one by one.
+
+![Six steps: the outfit on an average body, the joints of the other character, the clothes in the same place with skin coming through, the clothes out of the skin, the clothes in two poses, and the material before and after](../../docs/img/clothes-how.jpg)
+
+1. **An average body.** CharaStudio puts the outfit on a Koikatsu body with every slider at 50, and KKBP brings it to Blender.
+2. **Your character.** [KK Sliders](../kk_sliders/README.md) finds its joints and measures how thick each part is.
+3. **To the same place.** Each point of the cloth goes to the same part of the other body. Shoes keep their shape, and so does what hangs from one bone, like glasses. The other body has other proportions, so its skin comes through: it is what you see in red.
+4. **Out of the skin.** The cloth is pushed out of the body, and what is around it goes along, so the folds stay. The skin under it is hidden, not deleted.
+5. **It follows the bones.** Each point of the cloth takes the movement of the skin that it has under it, part by part: a sleeve never follows the trunk. That is why it follows a dance that the character already had.
+6. **A real material.** The next picture.
+
+### How the clothes become realistic
+
+![A sweater and boots in three steps: flat as the game draws them, with real light, and with the relief of the fabric](../../docs/img/clothes-realistic.jpg)
+
+On a character of another game the clothes come **Realistic**, to match a body that is not a drawing. It is made with what the outfit already has:
+
+1. **The colour** that KKBP takes from the game. On its own it is flat.
+2. **A material that takes light**, Blender's Principled BSDF, with the values of cloth: almost no shine, and a soft light on the edges.
+3. **The relief.** Koikatsu has a second picture for it, the *normal map*, which says where the knit, the folds and the seams are. Here it is at 60 %, so that it looks like fabric and not like stone.
+
+| Value | |
+|---|---|
+| Roughness | 0.68 |
+| Specular | 0.40 |
+| Sheen | 0.15 |
+| Strength of the normal map | 0.6 |
+
+You can change them in the **Shading** tab, as in any material of Blender. If the character is drawn like a cartoon, the clothes stay as KKBP draws them. To change it, [choose a look](../../docs/clothes-and-looks.md#2-choose-the-look).
+
+### What it cannot do
 
 It needs a body with arms, legs and a skeleton that [KK Sliders](../kk_sliders/README.md) understands. A very different body, or stiff parts like armour, can come through the clothes here and there.
 

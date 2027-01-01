@@ -27,8 +27,12 @@ From a character in Blender to the same character with clothes of Koikatsu and t
 
 You can also drag the outfit:
 
+![In Blender: an outfit card is dragged from its folder to the 3D view, and the mannequin wears it](img/clothes-drop.webp)
+
 - **The card, from its folder**: it goes on the character that is selected.
 - **From the asset library** that the [launcher](launcher.md#characters-and-outfits) makes: let it go on the character that has to wear it.
+
+What happens in that minute, in pictures: **[How the clothes get to another body](../blender/kkbridge_blender/README.md#how-the-clothes-get-to-another-body)**
 
 ## 2. Choose the look
 
@@ -56,11 +60,20 @@ The lights are placed from the camera. If you move it, press **Apply style** aga
 An outfit comes in one piece. To take off only the skirt, the shoes or a tail:
 
 1. Select the character and press **Split into parts**, in **N > KKBridge > Clothes**. It is done once for each outfit.
-2. The parts appear with their name, as in CharaStudio: top, bottom, socks, shoes and each accessory. Untick the one you do not want. Tick it, and it is back.
+2. In **Object Mode**, click the part on the character. An orange line shows which one it is.
+3. Press **Take off**, in the same panel.
+
+![In Blender: Split into parts is pressed, the boots are clicked on the character and taken off, and then the glasses](img/clothes-pick-part.webp)
+
+The panel also has a list with every part and its name, as in CharaStudio: top, bottom, socks, shoes and each accessory. Untick one and it is off. Tick it, and it is back. It is the way for what you cannot click, because something else covers it.
 
 ![The parts of an outfit, each one with its box](img/clothes-parts.jpg)
 
-Blender does not delete anything: the part is only off, in the view and in the render. And if you delete the clothes yourself, the body is whole again. The skin that was hidden under them comes back.
+Before **Split into parts**, a click chooses the whole outfit: it is one piece.
+
+Blender does not delete anything: the part is only off, in the view and in the render. The skin that was hidden under it comes back, like the feet in the picture. On a character of another game, the hips and the chest are the exception: under a part that is off they stay hidden. Put something else on there, or go back to **Its own clothes**.
+
+If you delete the clothes yourself, the body is whole again.
 
 ## Change your mind
 
@@ -89,6 +102,8 @@ The one of the character.
 ![Chika with her stage dress, and the same Chika after dropping the sweater on her](img/clothes-koikatsu.jpg)
 
 *She was in Showcase, so the sweater came in Showcase.*
+
+How Realistic clothes are made, in pictures: **[How the clothes become realistic](../blender/kkbridge_blender/README.md#how-the-clothes-become-realistic)**
 
 On a character of another game, the look changes **only the clothes**: its skin, its hair and its eyes keep the materials they came with. On one from Koikatsu it changes the whole character.
 

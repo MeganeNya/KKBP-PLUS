@@ -632,6 +632,14 @@ def pieces(rig):
     return sorted(shown, key=lambda obj: (str(obj[PART]).startswith('Accessory'), str(obj[PART])))
 
 
+def clicked(context, parts):
+    """The part that was clicked in the 3D view. With a drawn look the click can fall on its ink line, which is another object."""
+    active = context.view_layer.objects.active
+    if active is None or not active.select_get():
+        return None
+    return next((part for part in parts if active == part or any(line == active for _mesh, line in character_toon.outlines([part]))), None)
+
+
 class KKBRIDGE_OT_split(bpy.types.Operator):
     bl_idname = 'kkbridge.split_outfit'
     bl_label = 'Split into parts'
@@ -681,6 +689,12 @@ class KKBRIDGE_OT_part(bpy.types.Operator):
             one.hide_render = one.hide_viewport = off
             if not off:
                 one.hide_set(False)
+        rig = obj.find_armature()
+        if rig is not None and not from_koikatsu(rig):  # the body of Koikatsu follows its clothes on its own
+            from . import dress_fit
+            parts = pieces(rig)
+            dress_fit.uncover(rig, [mesh for mesh in context.scene.objects if mesh.type == 'MESH' and mesh.find_armature() == rig
+                                    and not any(WORN in collection for collection in mesh.users_collection)], parts, worn_by(rig))
         return {'FINISHED'}
 
 
@@ -737,8 +751,11 @@ class KKBRIDGE_PT_clothes(bpy.types.Panel):
         layout.operator(KKBRIDGE_OT_put_on.bl_idname, icon='ADD')
         parts = pieces(rig)
         if parts:
+            touched = clicked(context, parts)
+            if touched is not None:
+                layout.operator(KKBRIDGE_OT_part.bl_idname, text=f'{"Put back" if touched.hide_render else "Take off"}: {touched[PART]}', icon='RESTRICT_SELECT_OFF').name = touched.name
             column = layout.column(align=True)
-            column.label(text='Parts: untick what you do not want')
+            column.label(text='Click a part, or untick it:')
             for obj in parts:
                 column.operator(KKBRIDGE_OT_part.bl_idname, text=str(obj[PART]), depress=not obj.hide_render,
                                 icon='CHECKBOX_DEHLT' if obj.hide_render else 'CHECKBOX_HLT').name = obj.name
