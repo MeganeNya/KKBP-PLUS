@@ -68,7 +68,7 @@ class KKBRIDGE_ScenarioSettings(bpy.types.PropertyGroup):
     character_style: bpy.props.EnumProperty(
         name='Characters in Cycles', default='SHOWCASE',
         items=(('ANIME', 'Anime', 'Drawn skin, hair, clothes and eyes, with blush and Studio\'s black ink'),
-               ('PBR', 'PBR', 'Physical materials without outline'),
+               ('PBR', 'Realistic', 'Skin, hair and cloth like real things (PBR materials): they take any light, without outline'),
                ('SHOWCASE', 'Showcase', 'Finished illustration: real key and rim lights in the scene\'s colours, satin skin, '
                 'cloth weave, glowing items that light the scene, focus on the eyes and wide bloom'),
                ('ARTIST', 'Artist', 'Anime in the style of 3D anime artists: smooth hair with a thin highlight drawn in '

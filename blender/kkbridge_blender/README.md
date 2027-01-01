@@ -93,7 +93,7 @@ This is what we are most proud of. The characters of the game were made to be dr
 | **Reference** | Showcase with a darker background, a cold and a warm rim light and lavender shadows, so that the character stands out |
 | **Anime** | Drawn skin, hair, clothes and eyes, with CharaStudio's black ink. The closest to the game |
 | **Artist** | Anime with a thin highlight drawn in the hair and strong rims |
-| **PBR** | Physical materials without outline, for your own light |
+| **[Realistic](../../docs/realistic-look.md)** | Skin, hair and cloth like real things, without outline, for your own light. [How it is made](../../docs/realistic-look.md#how-it-is-made) |
 | **[Manual](../../docs/manual-look.md)** | Yours: the material of each part, the lamps and the finish, saved with a name |
 
 To use one, select the character and, in **N > KKBridge > Look of the selected character**, choose it and press **Apply style**. It takes the scene to Cycles on its own. **[Step by step](../../docs/clothes-and-looks.md#2-choose-the-look)**
@@ -112,36 +112,51 @@ They also work on a character imported only with KKBP. The lights are placed fro
 
 ## Drag and drop
 
-A character card of Koikatsu is a PNG picture that also has **metadata**: all the data of the character, saved inside the same file. KKBridge reads it when you drop the card on Blender, so you do not have to export anything first.
+Take a picture of Koikatsu and let it go on Blender. What you would drop on CharaStudio, you can drop here.
 
-![A card with metadata, dropped on the 3D view, and the character is there](../../docs/img/kkbridge-drop.jpg)
+![Four steps: take the card from its folder, let it go on Blender, choose how it looks, and the character is there](../../docs/img/kkbridge-drop.jpg)
 
-The whole process:
+It works because the pictures of Koikatsu are more than a picture: the data of the character, the clothes or the scene is saved **inside** the same PNG file. Blender reads it and knows what it is.
 
-![CharaStudio open, the folder of the cards in Blender, a card dragged to the 3D view, the wait and the character](../../docs/img/kkbridge-drop-process.webp)
+### What can I drop?
 
-1. **Open CharaStudio**, on any scene. It is the one that turns the card into a model. If it is closed, Blender tells you. [What works without it](../../docs/first-steps.md#when-do-i-need-charastudio).
-2. In Blender, **N > KKBridge > Open the pictures to drag** and choose **Character cards**. The folder opens. You can also drag from any other folder, or from Blender's own File Browser.
-3. Drag the card to the 3D view and let it go. While you hold it, Blender says *Bring from Koikatsu*.
-4. Wait. The panel and the bar at the bottom say what it is doing.
-5. The character is there. Press **Save on PC** if you want to use it in other files without CharaStudio.
+| You drop | Where it is | What comes | CharaStudio |
+|---|---|---|---|
+| A **character** | `UserData/chara` | The character. While it comes, Blender asks which look you want | Open |
+| An **outfit** | `UserData/coordinate` | The clothes, on the character that is **selected**. [More](#clothes-on-any-character) | Open |
+| A **scene** | `UserData/Studio/scene` | A menu: everything, one character, only the scenery or only the motion | It has to be exported once. Then closed |
+| Another picture | Anywhere | What Blender always does with a picture | |
 
-| What you drop | What comes |
-|---|---|
-| A character card, with its metadata | The character. CharaStudio exports it on its own, and your scene there does not change |
-| An outfit card (`UserData/coordinate`) | The clothes, on the selected character. [More below](#clothes-on-any-character) |
-| A picture of the characters or scenes you already exported | That character, or a menu: everything, one character, only the scenery or only the movement |
-| A picture without metadata of Koikatsu | What Blender always does with a picture |
+You do not have to look for the folders: **N > KKBridge > Open the pictures to drag** opens the one you choose.
 
-Some apps and web pages compress the pictures that you send, and the metadata is lost: only the drawing is left. Use the original file of the card.
+### With a character
 
-A character that comes from a card lives only in your .blend file. What was made to bring it is deleted when you close Blender, unless you press **Save on PC**.
+1. **Open CharaStudio**, on any scene. Your scene there does not change. CharaStudio is the one that makes the model, with your game and your mods, so it has to be open. Its window can be behind the others. [When do I need it?](../../docs/first-steps.md#when-do-i-need-charastudio)
+2. Drag the card to the 3D view and let it go. While you hold it, Blender says *Bring from Koikatsu*.
+3. Choose the look, or close the window: then it comes with the one that the panel has.
+4. Wait around two minutes. The panel says what it is doing.
+
+The character lives only in your .blend file. Press **Save on PC** if you want to use it in other files without CharaStudio.
+
+### With a scene
+
+The picture of a scene only has the list of what is in it. So, the first time, Blender shows you what to do:
+
+1. Open that scene in CharaStudio.
+2. Press **KKBr** and then **EXPORT ALL**.
+3. Drop the same picture on Blender again. Now it comes, and it does not need CharaStudio any more.
+
+**I only want one character of the scene.** Drop the scene and choose **Only** and its name: it comes without the others. If what you want is its dance on a character that you already have, select yours and choose **Only the motion**. In **Open the pictures to drag**, that is **Only the motion, one character**: a scene with four characters has four pictures there, one for each.
+
+### If only a picture comes
+
+Some apps and web pages compress the pictures that you send, and the data inside is lost: only the drawing is left. Use the original file of the card.
 
 ## Several characters at once
 
 **N > KKBridge > Export several cards** makes a row of characters without looking after it. CharaStudio has to be open. The [launcher](../../docs/launcher.md) does the same before you open Blender.
 
-1. **Choose cards**: one or many, by their picture.
+1. **Choose chara cards**: one or many, by their picture.
 2. Say which outfits they bring:
 
 | Outfits | What comes |
@@ -174,7 +189,7 @@ Drag an outfit of Koikatsu onto a character and it wears it. The character can b
 
 The clothes take the look of the character: if it is in Showcase, they come in Showcase. [Which look do they take?](../../docs/clothes-and-looks.md#which-look-do-the-clothes-take)
 
-Nothing is deleted. **N > KKBridge > Clothes** has every outfit that it has worn, and **Its own clothes** leaves it as it was.
+Nothing is deleted. **N > KKBridge > Clothes** has every outfit that it has worn, and **Its own clothes** leaves it as it was. To take off only the skirt, the shoes or a tail, press **Split into parts**: [how](../../docs/clothes-and-looks.md#take-off-one-part).
 
 It needs a body with arms, legs and a skeleton that [KK Sliders](../kk_sliders/README.md) understands. A very different body, or stiff parts like armour, can come through the clothes here and there.
 

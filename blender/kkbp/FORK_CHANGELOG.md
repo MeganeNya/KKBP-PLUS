@@ -1,5 +1,16 @@
 # Changes of the fork
 
+## 9.8.1
+
+### Added
+- «Split into parts»: the skirt, the shoes or an accessory of an outfit can be taken off and put back.
+- The looks for Cycles have clearer names: «Realistic» (it was PBR) and «Drawn, as in the game».
+
+### Fixed
+- Without clothes, or without the top, the body is whole again: the skin that was hidden under them comes back.
+- Clothes of mods with very long material names came out black.
+- Wigs whose picture is half see-through from end to end come solid, as the game draws them.
+
 ## 9.8.0
 
 The best of the official KKBP 2026.12.21, added to what the fork already had.

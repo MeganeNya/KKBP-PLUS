@@ -428,9 +428,9 @@ class Chooser:
 
 class KKBRIDGE_OT_choose_cards(Chooser, bpy.types.Operator):
     bl_idname = 'kkbridge.choose_cards'
-    bl_label = 'Choose cards'
+    bl_label = 'Choose chara cards'
     bl_description = 'Adds character cards to the list, chosen by their picture'
-    help = 'Choose the cards'
+    help = 'Choose the chara cards'
     places = ('UserData/chara/female', 'UserData/chara')
 
     def chosen(self, settings):
@@ -601,6 +601,8 @@ def arrived(imported):
         collection = item.id
         if isinstance(collection, bpy.types.Collection) and collection.get(dress.CLOTHES):
             bpy.app.timers.register(lambda name=collection.name_full: dress.dropped(name), first_interval=0.05)
+        elif isinstance(collection, bpy.types.Collection) and collection.get(drop.CHARA):
+            bpy.app.timers.register(lambda name=collection.name_full: drop.card_from_library(name), first_interval=0.05)
         elif isinstance(collection, bpy.types.Collection) and collection.get(ASSET):
             source = item.source_library.filepath if item.source_library else ''
             bpy.app.timers.register(lambda here=(collection.name_full, item.name, source): settle(*here), first_interval=0.05)

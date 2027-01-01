@@ -34,12 +34,17 @@ CARDS = 'cards.json'                        # in Export_PMX: md5 of a card -> it
 KEPT = 'kkbridge_kept'                      # on the rig: text of this file with the data of its export
 TEMPORARY = 'kkbridge_temporary'            # on the rig: folder of its export, while it is temporary
 IMPORT_DIR = 'kkbp_import_dir'
+CHARA, CHARA_INSIDE = 'kkbridge_chara', 'kkbridge_chara_inside'     # on a card of the library: its file, and it from UserData/chara
 DEFAULT_SCENE = {'Camera', 'Cube', 'Light'}
 # seconds: for CharaStudio to answer, to finish, of an old temporary, and that the last message stays at the bottom
 ANSWER, LIMIT, LEFTOVER, SHOWN = 8.0, 600.0, 86400.0, 12.0
 
 
 # ---------------------------------------------------------------- what the picture is
+
+class OnlyInStudio(ValueError):
+    """A scene of CharaStudio that KKBridge has not exported: what to do is explained in a window."""
+
 
 class Found:
     """What a dropped picture leads to. Everything is optional."""
@@ -174,7 +179,7 @@ def identify(path, context):
     if out and (Path(out) / path.stem).is_dir():                            # CharaStudio names the export as the scene
         return of_export(Path(out) / path.stem)
     if b'KoiKatuChara' in data:
-        raise ValueError('That scene has not been exported yet. Open it in CharaStudio and press EXPORT ALL.')
+        raise OnlyInStudio('this scene has to be exported once in CharaStudio, with EXPORT ALL')
     return None
 
 
@@ -295,6 +300,7 @@ class Work:
     """The cards and exports that were dropped, one after the other."""
     waiting = []                    # dicts: name, and card or folder
     now = None
+    arrived = ''                    # the last character that came
     message, level = '', 'INFO'
     until = 0.0                     # when the bar at the bottom goes back to Blender's own text
 
@@ -511,6 +517,7 @@ def stage_kkbp(item):
                 and obj.get(IMPORT_DIR) == str(item['folder']) + '/'), None)
     if rig is None:
         raise RuntimeError('KKBP did not bring the character.')
+    Work.arrived = rig.name
     if item.get('card'):
         rig['kkbridge_card'] = str(item['card'])            # dress.CARD: to put other clothes on it
     if item.get('card_only'):
@@ -546,9 +553,50 @@ def popup(title, message):
     show(lambda menu, _context: [menu.layout.label(text=line) for line in open_scene.re_wrap(message)], title, 'ERROR')
 
 
+def explain_scene(name):
+    """The three steps for a scene that was never exported."""
+    def draw(menu, _context):
+        layout = menu.layout
+        layout.label(text='The picture of a scene only has the list of what is in it.')
+        layout.label(text='The models and the motion are in CharaStudio, so it has to export them once:')
+        layout.separator()
+        layout.label(text='1.  Open this scene in CharaStudio', icon='FILE_FOLDER')
+        layout.label(text='2.  Press its KKBridge button, and there EXPORT ALL', icon='EXPORT')
+        layout.label(text='3.  Drop this same picture here again', icon='IMAGE_DATA')
+        layout.separator()
+        layout.label(text='Only the first time. After that it works with CharaStudio closed.', icon='INFO')
+    bpy.app.timers.register(lambda: show(draw, f'{name} is still only in CharaStudio', 'INFO'), first_interval=0.1)
+
+
 def character_row(layout, text, folder):
     row = layout.operator(KKBRIDGE_OT_bring.bl_idname, text=text, icon='ARMATURE_DATA')
     row.folder, row.name = str(folder), text
+
+
+def looks():
+    """[(key, name, description)] of KKBP's panel: the drawn one first. Empty if this KKBP does not have them."""
+    settings = getattr(bpy.context.scene, 'kkbp', None)
+    if settings is None or 'cycles_style' not in settings.bl_rna.properties:
+        return []
+    items = settings.bl_rna.properties['cycles_style'].enum_items
+    return sorted(((item.identifier, item.name, item.description) for item in items), key=lambda item: item[0] != 'OFF')
+
+
+def ask_look(name):
+    """While the character is on its way: nobody waits for the answer, and without it the look is the one of the panel."""
+    if looks():
+        bpy.app.timers.register(lambda: show(draw_looks, f'{name} is coming. How should it look?', 'SHADING_RENDERED'), first_interval=0.1)
+
+
+def draw_looks(menu, context):
+    now = context.scene.kkbp.cycles_style
+    menu.layout.operator_context = 'EXEC_DEFAULT'
+    for key, name, about in looks():
+        row = menu.layout.operator(KKBRIDGE_OT_drop_look.bl_idname, text=f'{name}:  {about[0].lower()}{about[1:]}',
+                                   icon='RADIOBUT_ON' if key == now else 'RADIOBUT_OFF')
+        row.look = key
+    menu.layout.separator()
+    menu.layout.label(text='You can change it later, in KKBridge > Look of the selected character', icon='INFO')
 
 
 def draw_choices(layout, context, found):
@@ -559,7 +607,8 @@ def draw_choices(layout, context, found):
         button.kind, button.folder, button.take = kind, str(found.folder), take
     export = found.export
     if export and export.folder.name != gallery.FRAME and (export.has_all or export.names):
-        row('ALL', 'Everything: characters, scenery, motion and camera', 'PACKAGE')
+        layout.operator(KKBRIDGE_OT_drop_scene.bl_idname, text='Everything: characters, scenery, motion and camera',
+                        icon='PACKAGE').folder = str(found.folder)
         layout.separator()
     for name, folder in found.models[:12]:
         character_row(layout, f'Only {name}', folder)
@@ -577,6 +626,42 @@ def draw_choices(layout, context, found):
         layout.label(text=f'{name} has no KKBP export', icon='INFO')
 
 
+def out_of_library(full_name, key, inside_key, place):
+    """What the library brought is only a picture and the place of a file: (that file, its name, where it was dropped), and
+    nothing of it stays in this Blender. None if it is not there any more."""
+    collection = next((item for item in bpy.data.collections if item.name_full == full_name), None)
+    if collection is None:
+        return None
+    context, name = bpy.context, collection.name
+    path, inside = Path(collection.get(key, '')), collection.get(inside_key, '')
+    empties = [obj for obj in context.scene.objects if obj.type == 'EMPTY' and obj.instance_collection == collection]
+    point = empties[-1].matrix_world.translation.copy() if empties else None
+    for obj in empties:
+        bpy.data.objects.remove(obj)
+    if collection.library is None:
+        bpy.data.collections.remove(collection)
+    else:
+        bpy.data.orphans_purge(do_local_ids=False, do_linked_ids=True, do_recursive=True)
+    if not path.is_file() and inside:       # the game is somewhere else now
+        root = game_of(path, context)
+        path = root / 'UserData' / place / inside if root else path
+    return path, name, point
+
+
+def card_from_library(full_name):
+    """A character of the library that was not exported yet: the same as dropping its card."""
+    found = out_of_library(full_name, CHARA, CHARA_INSIDE, 'chara')
+    if found is None:
+        return
+    path, name, _point = found
+    root = game_of(path, bpy.context)
+    if root is None or not path.is_file():
+        popup(name, f'Its card is not there any more: {path}')
+        return
+    Work.add(name=name, card=path, root=root)
+    ask_look(name)
+
+
 class KKBRIDGE_OT_drop(bpy.types.Operator):
     bl_idname = 'kkbridge.drop'
     bl_label = 'Bring from Koikatsu'
@@ -589,7 +674,7 @@ class KKBRIDGE_OT_drop(bpy.types.Operator):
 
     def execute(self, context):
         paths = [Path(self.directory) / file.name for file in self.files if file.name] or [Path(self.filepath)]
-        menus = []
+        menus, coming = [], []
         for path in paths:
             try:
                 path = Path(bpy.path.abspath(str(path)))
@@ -601,6 +686,10 @@ class KKBRIDGE_OT_drop(bpy.types.Operator):
                 root = game_of(path, context)
                 if root is None:
                     raise ValueError('The folder of the game was not found.')
+            except OnlyInStudio as error:
+                self.report({'WARNING'}, f'{path.stem}: {error}')
+                explain_scene(path.stem)
+                continue
             except (ValueError, OSError) as error:
                 self.report({'ERROR'}, f'{path.name}: {error}')
                 continue
@@ -608,15 +697,72 @@ class KKBRIDGE_OT_drop(bpy.types.Operator):
                 export_cards.dress.start(context, found.clothes, export_cards.dress.target(context), found.title, self.report)
             elif found.card:
                 Work.add(name=found.title, card=found.card, root=root)
+                coming.append(found.title)
             elif found.folder is None:
                 Work.add(name=found.title, folder=found.models[0][1], root=root)
+                coming.append(found.title)
             else:
                 menus.append(found)
         if menus:                   # Blender shows one menu at a time: with several scenes, the first
             found = menus[0]        # and not while it is still handling the drop: it would close at once
             bpy.app.timers.register(lambda: show(lambda menu, ctx: draw_choices(menu.layout, ctx, found), found.title,
                                                  'IMAGE_DATA'), first_interval=0.1)
+        elif coming:
+            ask_look(coming[0] if len(coming) == 1 else f'{len(coming)} characters')
         return {'FINISHED'}
+
+
+class KKBRIDGE_OT_drop_look(bpy.types.Operator):
+    bl_idname = 'kkbridge.drop_look'
+    bl_label = 'Look'
+    bl_description = 'The character comes with this look, and the next ones too'
+    bl_options = {'INTERNAL'}
+
+    look: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        context.scene.kkbp.cycles_style = self.look         # KKBP gives it when the import ends
+        if not (Work.now or Work.waiting) and Work.level != 'ERROR':
+            rig = bpy.data.objects.get(Work.arrived)        # it was already here
+            if rig:
+                for obj in context.selected_objects:
+                    obj.select_set(False)
+                rig.select_set(True)
+                context.view_layer.objects.active = rig
+                return bpy.ops.kkbp.apply_cycles_style()
+        return {'FINISHED'}
+
+
+class KKBRIDGE_OT_drop_scene(bpy.types.Operator):
+    bl_idname = 'kkbridge.drop_scene'
+    bl_label = 'Bring the whole scene'
+    bl_description = 'Brings the whole scene. It asks for the look first'
+    bl_options = {'INTERNAL'}
+
+    folder: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    look: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        scenario = context.scene.kkbridge_escenario
+        if not self.look:
+            folder, now = self.folder, scenario.character_style if scenario.mode == 'rtx' else 'STUDIO'
+            rows = [('STUDIO', 'As in CharaStudio', 'the lights and materials of the game, in Eevee')] + [
+                (item.identifier, item.name, item.description[0].lower() + item.description[1:])
+                for item in scenario.bl_rna.properties['character_style'].enum_items]
+
+            def draw(menu, _context):
+                menu.layout.operator_context = 'EXEC_DEFAULT'
+                for key, name, about in rows:
+                    row = menu.layout.operator(KKBRIDGE_OT_drop_scene.bl_idname, text=f'{name}:  {about}',
+                                               icon='RADIOBUT_ON' if key == now else 'RADIOBUT_OFF')
+                    row.folder, row.look = folder, key
+            bpy.app.timers.register(lambda: show(draw, 'How should the scene look?', 'SHADING_RENDERED'), first_interval=0.1)
+            return {'FINISHED'}
+        if self.look == 'STUDIO':
+            scenario.mode = 'original'
+        else:
+            scenario.mode, scenario.character_style = 'rtx', self.look
+        return bpy.ops.kkbridge.gallery('EXEC_DEFAULT', kind='ALL', folder=self.folder)
 
 
 class KKBRIDGE_OT_bring(bpy.types.Operator):
@@ -630,7 +776,9 @@ class KKBRIDGE_OT_bring(bpy.types.Operator):
 
     def execute(self, _context):
         folder = Path(self.folder)
-        Work.add(name=re.sub(r'^(\d+_)?(Studio_)?', '', folder.name).strip(), folder=folder)
+        name = re.sub(r'^(\d+_)?(Studio_)?', '', folder.name).strip()
+        Work.add(name=name, folder=folder)
+        ask_look(name)
         return {'FINISHED'}
 
 
@@ -725,12 +873,13 @@ class KKBRIDGE_OT_discard(bpy.types.Operator):
         return {'FINISHED'}
 
 
-PLACES = (('CARDS', 'Character cards', 'The cards of the game, UserData/chara'),
+PLACES = (('CARDS', 'Chara cards', 'The characters of the game, UserData/chara'),
+          ('CLOTHES', 'Outfits (coordinates)', 'The clothes saved in the game, UserData/coordinate. Drop one on a character and they wear it'),
           ('CHARACTERS', 'Characters already exported', 'KKBP\'s pictures, Export_PMX/Previews'),
-          ('ALL', 'Whole scenes', 'Every scene of EXPORT ALL, out/Previews/Open all'),
-          ('SCENERY', 'Scenery', 'Every scenery of EXPORT SCENE, out/Previews/Scenery'),
-          ('TIMELINE', 'Timelines', 'Every take with all its characters, out/Previews/Timeline'),
-          ('TAKE', 'Takes, one for each character', 'Every take of each character, out/Previews/Take'))
+          ('ALL', 'Whole scenes', 'Characters, scenery, motion and camera, of every scene of EXPORT ALL'),
+          ('SCENERY', 'Only the scenery', 'The place of every scene that was exported, without characters'),
+          ('TIMELINE', 'Only the motion, all the characters', 'The motion of every scene, for as many characters as it has'),
+          ('TAKE', 'Only the motion, one character', 'A scene with several characters has one picture for each: drop the one you want on yours'))
 
 
 class KKBRIDGE_OT_pictures(bpy.types.Operator):
@@ -749,6 +898,8 @@ class KKBRIDGE_OT_pictures(bpy.types.Operator):
         try:
             if self.place == 'CARDS' and game:
                 folder = next((path for path in (game / 'UserData/chara/female', game / 'UserData/chara') if path.is_dir()), None)
+            elif self.place == 'CLOTHES' and game:
+                folder = next((path for path in (game / 'UserData/coordinate',) if path.is_dir()), None)
             elif self.place == 'CHARACTERS' and game and previews():
                 folder = previews().prepare(game / EXPORTS)
             elif self.place in gallery.KINDS and out:
@@ -825,7 +976,7 @@ class KKBRIDGE_PT_drop(bpy.types.Panel):
             row.operator(KKBRIDGE_OT_discard.bl_idname, icon='TRASH').rig = rig.name
 
 
-CLASSES = (KKBRIDGE_OT_drop, KKBRIDGE_OT_bring, KKBRIDGE_OT_drop_cancel, KKBRIDGE_OT_keep, KKBRIDGE_OT_discard,
+CLASSES = (KKBRIDGE_OT_drop, KKBRIDGE_OT_drop_look, KKBRIDGE_OT_drop_scene, KKBRIDGE_OT_bring, KKBRIDGE_OT_drop_cancel, KKBRIDGE_OT_keep, KKBRIDGE_OT_discard,
            KKBRIDGE_OT_pictures, KKBRIDGE_FH_picture, KKBRIDGE_PT_drop)
 HANDLERS = ((bpy.app.handlers.load_post, opened), (bpy.app.handlers.exit_pre, closing))
 

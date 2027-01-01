@@ -413,7 +413,7 @@ def to_kkbp(meshes):
             if material is not None and ORIGINAL in material:
                 original = original_material(material)
                 if original is not None:
-                    material.use_fake_user = True   # the PBR copy, and any changes to it, for the next "PBR materials"
+                    material.use_fake_user = True   # the PBR copy, and any changes to it, for the next "Realistic materials"
                     slot.material = original
                     restored += 1
                     rigs.add(obj.find_armature())
@@ -513,8 +513,8 @@ class KKBRIDGE_OT_portrait(bpy.types.Operator):
 
 class KKBRIDGE_OT_character_pbr(bpy.types.Operator):
     bl_idname = 'kkbridge.character_pbr'
-    bl_label = 'PBR materials'
-    bl_description = ('Turns the selected characters (KKBP) to PBR materials that accept any light. '
+    bl_label = 'Realistic materials'
+    bl_description = ('Only the materials of Realistic (PBR), in Eevee or in Cycles, without adding lights. '
                       'KKBP\'s materials stay in the file')
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -528,7 +528,7 @@ class KKBRIDGE_OT_character_pbr(bpy.types.Operator):
             self.report({'ERROR'}, 'Select the armature or a mesh of the character.')
             return {'CANCELLED'}
         count = to_pbr(meshes)
-        self.report({'INFO'}, f'{count} PBR materials on {len(meshes)} meshes (no toon outline).')
+        self.report({'INFO'}, f'{count} realistic materials on {len(meshes)} meshes (no toon outline).')
         return {'FINISHED'}
 
 

@@ -4,9 +4,12 @@ Under the clothes the game does not draw the skin, so it cannot poke through whe
 has a mask for the body, and KKBP's exporter saves them all (cf_m_body_AM_00.png, cf_m_body_AM_01.png...). KKBP only
 used cf_m_body_AM.png, which is not there when the exported outfit is another one, and never changed it.
 
-Here the body keeps the mask of each of its outfits, and showing one outfit puts in its mask. Showing none or several
-leaves the last one. The materials stay as they are: only the image of the node changes, so playback costs nothing.
+Here the body keeps the mask of each of its outfits, and showing one outfit puts in its mask. Without clothes, or without
+the top, which is what the masks are for, the skin is whole. Showing several leaves the last one. The materials stay as they are: only the image of the node changes, so playback costs nothing.
 The idea comes from KKBP 2026.12.21 (MIT).
+
+An outfit comes as one mesh. split() makes an object of each part of the game (top, skirt, shoes, each accessory...), so
+that one can be taken off alone.
 """
 
 import functools
@@ -20,6 +23,13 @@ MASKS = "kkbp_outfit_masks"         # on the body: {"00": image, ...}
 BEFORE = "kkbp_outfit_masks_before"     # the image KKBP had put, to go back
 NODE = "_AM.png"
 FILE = re.compile(r"cf_m_body_AM_(\d\d)\.png", re.IGNORECASE)
+WHOLE = "KKBP whole skin"               # the mask that hides nothing
+STUDIO_MASK = "Studio clothes mask"     # KKBridge's node for the mask, in its Cycles looks
+PART = "kkbp_part"                      # on a material: the part of the outfit it is from; on a mesh: the only one it has
+TOP = "Top"
+HAS_TOP = "kkbp_part_has_top"           # on a part: it is known which one of its outfit is the top
+PARTS = {"ct_clothesTop": TOP, "ct_clothesBot": "Bottom", "ct_bra": "Bra", "ct_shorts": "Underwear", "ct_gloves": "Gloves",
+         "ct_panst": "Pantyhose", "ct_socks": "Socks", "ct_shoes_inner": "Indoor shoes", "ct_shoes_outer": "Shoes"}
 
 
 def rig_meshes(rig):
@@ -51,6 +61,7 @@ def installed(rig):
 def install(rig, folder):
     """Stores the masks of the export and puts in the one of the outfit that shows. Returns how many."""
     body = body_of(rig)
+    mark_parts(rig, folder)
     files = {FILE.fullmatch(p.name).group(1): p for p in Path(folder).iterdir() if FILE.fullmatch(p.name)}
     if body is None or not files or not mask_nodes(body):
         return 0
@@ -86,22 +97,34 @@ def remove(rig):
 
 
 def showing(body):
-    """The numbers of the outfits of this character that can be seen."""
+    """The numbers of the outfits of this character that can be seen and cover the skin: the ones with their top on."""
     name = body.get("name")
     numbers = set()
     for obj in bpy.context.view_layer.objects:
-        if obj.get("outfit") and obj.get("name") == name and obj.get("id") is not None and obj.visible_get():
+        if obj.get("outfit") and obj.get("name") == name and obj.get("id") is not None and obj.visible_get() \
+                and (obj.get(PART, TOP) == TOP or not obj.get(HAS_TOP)):
             numbers.add(str(obj["id"]).zfill(2))
     return numbers
 
 
+def whole_skin():
+    image = bpy.data.images.get(WHOLE)
+    if image is None:
+        image = bpy.data.images.new(WHOLE, 8, 8)
+        image.generated_color = (1.0, 1.0, 1.0, 1.0)
+    return image
+
+
 def sync(body, first=False):
     masks = body[MASKS]
-    numbers = {n for n in showing(body) if n in masks}
+    seen = showing(body)
+    numbers = {n for n in seen if n in masks}
     if len(numbers) == 1:
         image = masks[next(iter(numbers))]
     elif first:
         image = masks[sorted(numbers or masks.keys())[0]]
+    elif not seen:
+        image = whole_skin()
     else:
         return
     if image is None:
@@ -109,6 +132,11 @@ def sync(body, first=False):
     for node in mask_nodes(body):
         if node.image != image:
             node.image = image
+    bare = image.name.startswith(WHOLE)
+    for material in body.data.materials:
+        for node in material.node_tree.nodes if material and material.node_tree else ():
+            if node.label == STUDIO_MASK and node.mute != bare:
+                node.mute = bare
 
 
 @bpy.app.handlers.persistent
@@ -118,6 +146,153 @@ def follow(scene, depsgraph=None):
     for obj in scene.objects:
         if obj.type == "MESH" and MASKS in obj:
             sync(obj)
+
+
+# ---------------------------------------------------------------- the parts of an outfit
+
+def part_name(path, renderer):
+    """What a renderer of the game is, from its place in the character: None if it is not clothes."""
+    steps = path.split("/")
+    for step in steps:
+        if step in PARTS:
+            return PARTS[step]
+        if step.startswith("ca_slot") and step[7:].isdigit():       # the game counts them from 1
+            thing = re.sub(r"\s+-?\d+$|\(Clone\)", "", renderer).strip(" _")
+            return f"Accessory {int(step[7:]) + 1:02d} · {thing}"
+    return None
+
+
+def mark_parts(rig, folder):
+    """Writes on each material of the clothes which part it is, from the export: the file is not needed later."""
+    try:
+        listed = json.loads((Path(folder) / "KK_SMRData.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return 0
+    known, loose, first = {}, {}, {}        # loose: without the number, which is another one in each export
+    for entry in listed:
+        name = part_name(entry.get("SMRPath", ""), entry.get("SMRName", ""))
+        slot = entry.get("SMRPath", "").partition("ca_slot")[2].partition("/")[0]
+        if name and slot:       # an accessory can have several pieces: they go together, with the name of the first
+            name = first.setdefault((entry.get("CoordinateType"), slot), name)
+        for material in entry.get("SMRMaterialNames", ()) if name else ():
+            known.setdefault(material, name)
+            loose.setdefault(re.sub(r" -?\d+$", "", material), set()).add(name)
+    count = 0
+    for obj in rig_meshes(rig):
+        for slot in obj.material_slots if obj.get("outfit") is not None else ():
+            material = slot.material
+            if material is None or PART in material:
+                continue
+            name = next((known[text] for text in names_of(material) if text in known), None)
+            if name is None:
+                plain = (loose.get(re.sub(r" -?\d+$", "", text), ()) for text in names_of(material))
+                name = next((next(iter(names)) for names in plain if len(names) == 1), None)
+            if name:
+                material[PART] = name
+                count += 1
+    return count
+
+
+def names_of(material):
+    """The names that a material can have in the export. KKBP writes "KK " in front, and what it is for behind."""
+    yield material.name
+    for text in (str(material.get("name", "")), str(material.get("id", "")), material.name.removeprefix("KK ")):
+        yield text
+        yield re.sub(r"\.\d{3}$", "", text)
+
+
+def part_of(material):
+    """The part of a material, also of the copies that a look makes."""
+    while material is not None:
+        if PART in material:
+            return material[PART]
+        source = material.get("kk_material_origen")
+        material = source if isinstance(source, bpy.types.Material) and source != material else None
+    return None
+
+
+def split(context, meshes):
+    """One object for each part of these meshes. Every one keeps the bones, the shapes, the modifiers and the materials of
+    the whole outfit. Returns the parts."""
+    made = []
+    for obj in meshes:
+        slots = [part_of(slot.material) or re.sub(r"^KK (\w+_m_)?| -?\d+(\.\d+)?$", "", slot.material.name).replace("_", " ").strip()
+                 if slot.material else "Rest" for slot in obj.material_slots]
+        used = {polygon.material_index for polygon in obj.data.polygons}
+        parts = list(dict.fromkeys(name for index, name in enumerate(slots) if index in used))
+        if len(parts) < 2:
+            if parts:
+                obj[PART] = parts[0]
+            made.append(obj)
+            continue
+        base = obj.name
+        for other in context.selected_objects:
+            other.select_set(False)
+        context.view_layer.objects.active = obj
+        obj.select_set(True)
+        for name in parts[1:]:
+            chosen = [index for index, part in enumerate(slots) if part == name]
+            before = set(context.view_layer.objects)
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.reveal(select=False)
+            bpy.ops.mesh.select_mode(type="FACE")
+            bpy.ops.mesh.select_all(action="DESELECT")
+            bpy.ops.object.mode_set(mode="OBJECT")
+            faces = [polygon.material_index in chosen for polygon in obj.data.polygons]
+            obj.data.polygons.foreach_set("select", faces)
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.separate(type="SELECTED")
+            bpy.ops.object.mode_set(mode="OBJECT")
+            for piece in set(context.view_layer.objects) - before:
+                piece[PART], piece.name = name, f"{name} · {base}"
+                piece.select_set(False)
+                made.append(piece)
+        obj[PART], obj.name = parts[0], f"{parts[0]} · {base}"
+        made.append(obj)
+    if any(obj[PART] == TOP for obj in made if PART in obj):
+        for obj in made:
+            obj[HAS_TOP] = True
+    return made
+
+
+def export_of(context, rig):
+    """The folder it was imported from. The panel only remembers the last one, so it has to be of this character."""
+    options = context.scene.kkbp
+    folder = rig.get("kkbp_import_dir", "") or (options.import_dir if options.character_name == rig.get("name") else "")
+    return bpy.path.abspath(folder) if folder else ""
+
+
+def worn(context, rig):
+    """The meshes of the outfit that is on, without its hidden variations."""
+    return [obj for obj in rig_meshes(rig) if obj.get("outfit") and obj.name in context.view_layer.objects and
+            (obj.visible_get() or PART in obj and any(not layer.exclude for layer in layers(context.view_layer, set(obj.users_collection))))]
+
+
+class split_outfit(bpy.types.Operator):
+    bl_idname = "kkbp.split_outfit"
+    bl_label = "Split into parts"
+    bl_description = ("Makes one object of each part of the outfit that is on: top, skirt, shoes, each accessory... Then you can "
+                      "take one off, for example a tail")
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        from .game_look import rig_of
+        return context.mode == "OBJECT" and rig_of(context) is not None
+
+    def execute(self, context):
+        from .game_look import rig_of
+        rig = rig_of(context)
+        meshes = [obj for obj in worn(context, rig) if PART not in obj]
+        if not meshes:
+            self.report({"ERROR"}, "Show the outfit first. If it is already in parts, click one and delete it")
+            return {"CANCELLED"}
+        mark_parts(rig, export_of(context, rig))
+        parts = split(context, meshes)
+        rig.select_set(True)
+        context.view_layer.objects.active = rig
+        self.report({"INFO"}, f"{len(parts)} parts")
+        return {"FINISHED"}
 
 
 # ---------------------------------------------------------------- changing the outfit
@@ -222,8 +397,10 @@ def draw(layout, context):
     if rig is None or len(outfits(rig)) < 2:
         return
     now = shown(context, rig)
-    layout.menu("KKBP_MT_outfits", icon="MATCLOTH",
-                text="Outfit: " + (outfit_name(rig, now[0]) if len(now) == 1 else "none" if not now else f"{len(now)} at once"))
+    row = layout.row(align=True)
+    row.operator("kkbp.split_outfit", text="", icon="MOD_EXPLODE")
+    row.menu("KKBP_MT_outfits", icon="MATCLOTH",
+             text="Outfit: " + (outfit_name(rig, now[0]) if len(now) == 1 else "none" if not now else f"{len(now)} at once"))
 
 
 def register():

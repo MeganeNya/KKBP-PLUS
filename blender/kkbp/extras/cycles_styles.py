@@ -1,4 +1,4 @@
-"""The Cycles styles (Showcase, Reference, Anime, Artist, PBR and the user's own) from KKBP's own panel.
+"""The Cycles styles (Showcase, Reference, Anime, Artist, Realistic and the user's own) from KKBP's own panel.
 
 The styles themselves live in the KKBridge add-on (kkbridge_blender: character_toon, character_pbr,
 character_showcase, character_reference, character_manual and, for a character without a CharaStudio scene,
@@ -14,9 +14,9 @@ ITEMS = tuple((key, name, text, 'NONE', number) for key, name, text, number in (
     ('REFERENCE', 'Reference', 'Showcase with a darker background, a cold and a warm rim light and crisp hair highlights', 5),
     ('ANIME', 'Anime', 'Drawn skin, hair, clothes and eyes, with blush and a black ink outline', 1),
     ('ARTIST', 'Artist', 'Anime in the style of 3D anime artists: thin drawn hair highlight and strong rims', 2),
-    ('PBR', 'PBR', 'Physical materials that react to any light, without outline', 3),
+    ('PBR', 'Realistic', 'Skin, hair and cloth like real things (PBR materials): they take any light, without outline', 3),
     ('MANUAL', 'Manual', 'Your own look: choose the style of every part, the lights and the picture, and save it', 6),
-    ('OFF', 'KKBP materials', 'Leave the character with the KKBP materials (EEVEE)', 4),
+    ('OFF', 'Drawn, as in the game', 'The materials of KKBP, in Eevee', 4),
 ))
 
 

@@ -342,6 +342,8 @@ class modify_material(bpy.types.Operator):
                 if done:
                     c.kklog(bad_bakes.message(done, lost), 'warn')
                     bpy.context.scene['kkbp_import_note'] = bad_bakes.message(done, lost)
+                if solid := bad_bakes.solid_hair(file_dir):
+                    c.kklog('Hair that was half transparent, now solid: ' + ', '.join(solid))
             except Exception as error:
                 c.kklog('The textures of this export could not be checked: ' + str(error), 'warn')
 

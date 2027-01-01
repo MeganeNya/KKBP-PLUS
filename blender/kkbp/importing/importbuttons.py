@@ -186,6 +186,13 @@ class kkbp_import(bpy.types.Operator):
                     clean_model = False,
                     types={'MESH', 'ARMATURE', 'MORPHS'})
 
+                #mmd_tools cuts the names of the materials to 50 bytes. The textures and the json files have the whole name,
+                #so clothes of mods with a long one were left black
+                for material in bpy.context.view_layer.objects.active.children[0].children[0].data.materials:
+                    whole = material.mmd_material.name_j if material else ''
+                    if len(whole.encode('utf8')) > 50 and material.name != whole:
+                        material.name = whole
+
                 #tag the newly imported object. The active object is the empty, so apply it to the armature and the mesh
                 bpy.context.view_layer.objects.active['name'] = c.get_name()
                 bpy.context.view_layer.objects.active.children[0]['name'] = c.get_name()

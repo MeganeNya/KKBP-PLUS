@@ -1064,8 +1064,8 @@ class KKBRIDGE_OT_character_anime(bpy.types.Operator):
 
 class KKBRIDGE_OT_character_anime_off(bpy.types.Operator):
     bl_idname = 'kkbridge.character_anime_off'
-    bl_label = 'Remove style'
-    bl_description = 'Brings back the PBR materials, the lights and the background from before'
+    bl_label = 'Back to Realistic'
+    bl_description = 'Takes off the look: its lights and its background go away, and the realistic (PBR) materials stay'
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -1076,7 +1076,7 @@ class KKBRIDGE_OT_character_anime_off(bpy.types.Operator):
         rigs = characters(context, is_anime)
         for rig in rigs:
             restore(rig)
-        self.report({'INFO'}, f'Anime style removed from {len(rigs)} character(s).')
+        self.report({'INFO'}, f'{len(rigs)} character(s) back to Realistic.')
         return {'FINISHED'}
 
 

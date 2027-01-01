@@ -3,11 +3,14 @@
 blender -b --python-exit-code 7 -P launcher_library.py -- settings.json
 
 settings.json: library (folder), state (the file where the progress goes), stop (a file: when it appears, the work ends),
-and what to make, one of the two:
+and what to make, one of the three:
     cards ([character cards]) and outfits ([slots], or null for the one that each card wears): the same as the panel
         "Export several cards" (export_cards.py). CharaStudio can still be opening: it waits for it.
     clothes (folder UserData/coordinate): each clothes file is <library>/Outfits/<name>.blend, a collection that only has the
         picture of the file and where it is. Dropped on a character, CharaStudio puts it on (dress.py).
+        only: the ones that were chosen, as they are inside that folder. Without it, all.
+    chara (folder UserData/chara) and only ([character cards]): the same with the cards, in <library>/Chara cards. Dropped on
+        a scene, it is the same as dropping the card (drop.py).
 """
 import json
 import os
@@ -23,6 +26,7 @@ from kkbridge_blender import character_library as store, dress, drop, export_car
 
 OPENING = 1200.0                    # seconds that CharaStudio has to open and answer
 CATALOG, INDEX = "Outfits", "outfits.json"
+CHARAS, CHARAS_INDEX = "Chara cards", "cards.json"
 
 
 class Progress:
@@ -67,42 +71,62 @@ def characters(settings, progress):
 
 
 def outfits(settings, progress):
-    root, library = Path(settings["clothes"]), Path(settings["library"])
-    folder = library / CATALOG
+    root, only = Path(settings["clothes"]), settings.get("only")
+    files = [file for file in sorted(root.rglob("*.png")) if only is None or file.relative_to(root).as_posix() in only]
+    return shelve(settings, progress, root, files, CATALOG, INDEX,
+                  lambda file, inside: {"name": export_cards.coordinate_name(file), "tag": "Outfit", "key": dress.CLOTHES, "inside_key": dress.INSIDE,
+                                        "about": "Drop it on a character, with CharaStudio open", "entry": {"file": inside.as_posix()}, "group": inside.parts[:-1]})
+
+
+def charas(settings, progress):
+    root = Path(settings["chara"])
+
+    def card(file, inside):
+        with open(file, "rb") as source:
+            name = drop.character_name(source.read()) or file.stem
+        folder = ("Male", *inside.parts[1:-1]) if inside.parts[0] == "male" else inside.parts[1:-1]
+        return {"name": name, "tag": "Character", "key": drop.CHARA, "inside_key": drop.CHARA_INSIDE, "group": folder,
+                "about": "Drop it on the scene, with CharaStudio open, and the character comes", "entry": {"card": str(file), "file": inside.as_posix()}}
+    return shelve(settings, progress, root, [Path(file) for file in settings["only"]], CHARAS, CHARAS_INDEX, card)
+
+
+def shelve(settings, progress, root, files, place, index_name, read):
+    """One asset for each file, with its picture. What is already there, with the same size, is not made again."""
+    library = Path(settings["library"])
+    folder = library / place
     folder.mkdir(parents=True, exist_ok=True)
-    index, made, failed = store.read_index(folder / INDEX), [], []
+    index, made, failed, ids = store.read_index(folder / index_name), [], [], {}
     have = {(entry["file"], entry["size"]) for name, entry in index.items() if (folder / name).is_file()}
-    files = [file for file in sorted(root.rglob("*.png")) if (file.relative_to(root).as_posix(), file.stat().st_size) not in have]
-    ids = {}
+    files = [file for file in files if (file.relative_to(root).as_posix(), file.stat().st_size) not in have]
     for number, file in enumerate(files):
         if Path(settings["stop"]).exists():
             break
         inside = file.relative_to(root)
-        group = "/".join((CATALOG, *inside.parts[:-1]))
         progress.say("library", number, len(files), file.stem)
         try:
-            name = export_cards.coordinate_name(file)
+            thing = read(file, inside)
+            group = "/".join((place, *thing["group"]))
             ids[group] = ids.get(group) or store.catalog(library, group)
-            made.append(outfit(file, name, inside.as_posix(), folder, ids[group]))
-            index[made[-1]] = {"file": inside.as_posix(), "size": file.stat().st_size}
+            made.append(asset(file, inside.as_posix(), folder, ids[group], thing))
+            index[made[-1]] = {**thing["entry"], "size": file.stat().st_size}
         except Exception as error:                      # one that is damaged does not stop the others
             failed.append(f"{file.name}: {error}")
-    store.write_index(folder / INDEX, index)
+    store.write_index(folder / index_name, index)
     return {"made": made, "failed": failed}
 
 
-def outfit(file, name, inside, folder, catalog):
-    """An asset with the picture of a clothes file. Returns its name in the library."""
-    collection = bpy.data.collections.new(name)
+def asset(file, inside, folder, catalog, thing):
+    """An asset with the picture of a file of the game. Returns its name in the library."""
+    collection = bpy.data.collections.new(thing["name"])
     try:
-        collection[dress.CLOTHES], collection[dress.INSIDE] = str(file), inside
+        collection[thing["key"]], collection[thing["inside_key"]] = str(file), inside
         collection.asset_mark()
         collection.asset_data.catalog_id = catalog
-        collection.asset_data.description = "Drop it on a character, with CharaStudio open"
-        for tag in ("Koikatsu", "Outfit"):
+        collection.asset_data.description = thing["about"]
+        for tag in ("Koikatsu", thing["tag"]):
             collection.asset_data.tags.new(tag)
         store.card_picture(collection, file)
-        target = store.free_name(folder, name)
+        target = store.free_name(folder, thing["name"])
         collection.name = target.stem
         store.save(collection, target)
         return target.name
@@ -114,7 +138,7 @@ def main():
     settings = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text(encoding="utf-8"))
     progress = Progress(settings)
     try:
-        result = characters(settings, progress) if "cards" in settings else outfits(settings, progress)
+        result = (characters if "cards" in settings else charas if "chara" in settings else outfits)(settings, progress)
         progress.say("library done", 1, 1, json.dumps(result, ensure_ascii=False))
     except Exception as error:
         traceback.print_exc()

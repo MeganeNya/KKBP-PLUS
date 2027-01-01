@@ -156,11 +156,19 @@ def pose_folders(game):
     return [{"key": k, "name": k.replace("~", "").strip() or "Without a folder", "count": n} for k, n in sorted(count.items())]
 
 
+def listed(root, others=()):
+    """The pictures of a folder of the game, the newest first: [(file, the folder it is in)]. others: {name: another one}"""
+    found = []
+    for name, place in [("", root), *others]:
+        for file in place.rglob("*.png") if place.is_dir() else ():
+            inside = file.parent.relative_to(place).as_posix()
+            found.append((file.stat().st_mtime, file, "/".join(part for part in (name, "" if inside == "." else inside) if part)))
+    return [(file, folder) for _when, file, folder in sorted(found, key=lambda item: item[0], reverse=True)]
+
+
 def cards(game):
-    """The newest character cards."""
-    files = [f for sex in ("female", "male") for f in (Path(game) / "UserData" / "chara" / sex).rglob("*.png")]
-    files.sort(key=lambda f: f.stat().st_mtime, reverse=True)
-    return files[:200]
+    chara = Path(game) / "UserData" / "chara"
+    return listed(chara / "female", [("Male", chara / "male")])
 
 
 def read_index(file):
@@ -191,6 +199,13 @@ def card_picture(file):
 def card_name(file):
     name = re.sub(r"^Koikatu_[FM]_\d+_?", "", file.stem)
     return re.sub(r"_?\d{14,}$", "", name).replace("_", " ").strip() or file.stem
+
+
+def coordinate_name(file):
+    """As card_name, for the clothes. The ones that were saved without a name have the date: KKCoordeF_20261028152531697."""
+    if when := re.fullmatch(r"KKCoorde[FM]?_(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)\d*", file.stem):
+        return "{}-{}-{} {}:{}".format(*when.groups())
+    return re.sub(r"^KKCoorde[FM]?_|[_ ]?\d{14,}$", "", file.stem).replace("_", " ").strip() or file.stem
 
 
 def find_blenders():
@@ -468,7 +483,7 @@ class Work:
         if "outfits" in self.ticked:
             self.plan.append(("outfits", "Outfits", self.outfits))
         if "characters" in self.ticked:
-            self.plan.append(("characters", "Characters from CharaStudio", self.characters))
+            self.plan.append(("characters", "Chara cards", self.chara_cards) if choice.get("shelf") == "cards" else ("characters", "Characters from CharaStudio", self.characters))
         self.steps = [{"id": i, "name": n, "state": "waiting", "text": "", "done": 0, "total": 0} for i, n, _ in self.plan]
         self.now = self.steps[0]
         threading.Thread(target=self.run, daemon=True).start()
@@ -765,8 +780,20 @@ print('KKBPPLUS 1')""")
         """The clothes files of the game. CharaStudio is not needed until one is dropped on a character."""
         library = Path(self.choice["library"]).expanduser()
         result = self.make_library(self.bridge_worker(), {
-            "library": str(library), "stop": str(self.temp / "stop"), "clothes": str(self.game / "UserData" / "coordinate")})
+            "library": str(library), "stop": str(self.temp / "stop"), "clothes": str(self.game / "UserData" / "coordinate"),
+            "only": self.choice.get("clothes")})
         self.notes += [f"{count(len(result['made']), 'outfit')} added to the library"] * bool(result["made"])
+        self.notes += [f"Not added, {line}" for line in result["failed"]]
+        if result["made"]:
+            self.add_library(library)
+        self.say("Ready" if result["made"] else "Nothing new")
+
+    def chara_cards(self):
+        """Only the pictures of the cards that were chosen: CharaStudio makes a character when its card is dropped in a scene."""
+        library = Path(self.choice["library"]).expanduser()
+        result = self.make_library(self.bridge_worker(), {
+            "library": str(library), "stop": str(self.temp / "stop"), "chara": str(self.game / "UserData" / "chara"), "only": self.choice["characters"]})
+        self.notes += [f"{count(len(result['made']), 'chara card')} added to the library"] * bool(result["made"])
         self.notes += [f"Not added, {line}" for line in result["failed"]]
         if result["made"]:
             self.add_library(library)
@@ -886,7 +913,7 @@ class Page(BaseHTTPRequestHandler):
     source = None
     work = None
     inventory = None
-    pictures = []
+    pictures = {"/card": [], "/outfit": []}
     over = threading.Event()
     close = over.set
 
@@ -918,9 +945,9 @@ class Page(BaseHTTPRequestHandler):
             return self.send((HERE / "page.html").read_bytes().replace(b"__KEY__", KEY.encode()), "text/html; charset=utf-8")
         if url.path in FILES and (HERE / url.path[1:]).is_file():
             return self.send((HERE / url.path[1:]).read_bytes(), FILES[url.path])
-        if url.path == "/card":
-            i = int(urllib.parse.parse_qs(url.query)["i"][0])
-            return self.send(card_picture(Page.pictures[i]) if 0 <= i < len(Page.pictures) else b"", "image/png")
+        if url.path in Page.pictures:
+            files, i = Page.pictures[url.path], int(urllib.parse.parse_qs(url.query)["i"][0])
+            return self.send(card_picture(files[i]) if 0 <= i < len(files) else b"", "image/png")
         self.send({"error": "not found"}, code=404)
 
     def do_POST(self):
@@ -979,10 +1006,20 @@ class Page(BaseHTTPRequestHandler):
         return Page.inventory.view()
 
     def on_cards(self, asked):
-        Page.pictures = cards(asked["path"])
-        index = read_index(Path(asked["library"]).expanduser() / "Characters" / "characters.json").values() if asked.get("library") else ()
-        kept = {entry["card"] for entry in index}
-        return [{"path": str(f), "name": card_name(f), "there": str(f) in kept} for f in Page.pictures]
+        found = cards(asked["path"])
+        Page.pictures["/card"] = [file for file, _folder in found]
+        library = Path(asked["library"]).expanduser() if asked.get("library") else None
+        kept = {entry["card"] for index in ("Characters/characters.json", "Chara cards/cards.json") for entry in read_index(library / index).values()} if library else ()
+        return [{"i": i, "path": str(f), "name": card_name(f), "folder": folder, "there": str(f) in kept} for i, (f, folder) in enumerate(found)]
+
+    def on_outfits(self, asked):
+        root = Path(asked["path"]) / "UserData" / "coordinate"
+        found = listed(root)
+        Page.pictures["/outfit"] = [file for file, _folder in found]
+        kept = {(entry["file"], entry["size"]) for entry in read_index(Path(asked["library"]).expanduser() / "Outfits" / "outfits.json").values()} if asked.get("library") else ()
+        names = [f.relative_to(root).as_posix() for f in Page.pictures["/outfit"]]
+        return [{"i": i, "path": name, "name": coordinate_name(f), "folder": folder, "there": (name, f.stat().st_size) in kept}
+                for i, ((f, folder), name) in enumerate(zip(found, names))]
 
     def on_folder(self, asked):
         """The folders inside one, to choose it in the page."""

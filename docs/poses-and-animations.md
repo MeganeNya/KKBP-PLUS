@@ -10,6 +10,8 @@ The poses and animations of **your own** CharaStudio as a library in Blender's A
 2. Choose the character for the pictures and the folders of poses you want.
 3. The launcher opens CharaStudio and asks you which groups of animations you want. It records them, closes CharaStudio and makes the library.
 
+![The launcher: the character of the pictures with the folders of poses, and the groups of animations](img/launcher-poses.jpg)
+
 If you already have some of them in Blender, it only makes what is missing. The animations of the adult scenes of the game are left out.
 
 ## Use

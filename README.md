@@ -6,7 +6,7 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 
 | Guides | |
 |---|---|
-| Whole scenes | [KKBridge](blender/kkbridge_blender/README.md) · [One export, many uses](blender/kkbridge_blender/README.md#one-export-many-uses) · [Looks for Cycles](blender/kkbridge_blender/README.md#six-looks-for-cycles) · [Make your own look](docs/manual-look.md) |
+| Whole scenes | [KKBridge](blender/kkbridge_blender/README.md) · [One export, many uses](blender/kkbridge_blender/README.md#one-export-many-uses) · [Looks for Cycles](blender/kkbridge_blender/README.md#six-looks-for-cycles) · [The Realistic look](docs/realistic-look.md) · [Make your own look](docs/manual-look.md) |
 | Characters | [Import](docs/characters.md) · [Clothes and looks](docs/clothes-and-looks.md) · [Faces](docs/faces.md) · [Live physics](docs/physics.md) · [Sliders](docs/sliders.md) · [KK Print](docs/kk-print.md) |
 | Library | [Poses and animations](docs/poses-and-animations.md) · [Maps](docs/maps.md) |
 | In CharaStudio | [Studio Export](docs/studio-export.md) · [Studio Motion](docs/studio-motion.md) · [Partial Replace](docs/partial-replace.md) |
@@ -31,10 +31,14 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 
 *The same dance on another Koikatsu character, and on one that is not from Koikatsu, face included.*
 
+<a href="docs/clothes-and-looks.md"><img src="docs/img/kkbridge-clothes.jpg" width="100%" alt="A mannequin as it is, with a sweater and with a stage dress, in the same moment of a dance"></a>
+
+*And the clothes too: drop an outfit of Koikatsu on a character and it wears it, while it dances. **[Step by step](docs/clothes-and-looks.md)***
+
 <table>
 <tr>
 <td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#as-in-charastudio"><img src="docs/img/kkbridge-same.jpg" alt="As in CharaStudio"></a><br><b><a href="blender/kkbridge_blender/README.md#as-in-charastudio">As in CharaStudio</a></b><br>The same picture, half from each program. The materials, the lights and the camera effects are rebuilt in Blender from your own copy of the game.</td>
-<td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#six-looks-for-cycles"><img src="docs/img/kkbridge-looks.jpg" alt="Six looks for Cycles"></a><br><b><a href="blender/kkbridge_blender/README.md#six-looks-for-cycles">Six looks for Cycles</a></b><br>Showcase, Reference, Anime, Artist, PBR and <a href="docs/manual-look.md">Manual</a>: make your own look, part by part, and save it with a name.</td>
+<td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#six-looks-for-cycles"><img src="docs/img/kkbridge-looks.jpg" alt="Six looks for Cycles"></a><br><b><a href="blender/kkbridge_blender/README.md#six-looks-for-cycles">Six looks for Cycles</a></b><br>Showcase, Reference, Anime, Artist, <a href="docs/realistic-look.md">Realistic</a> and <a href="docs/manual-look.md">Manual</a>: make your own look, part by part, and save it with a name.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><a href="blender/kkbridge_blender/README.md#a-whole-scene"><img src="docs/img/kkbridge-scene.jpg" alt="The whole scene"></a><br><b><a href="blender/kkbridge_blender/README.md#a-whole-scene">The whole scene</a></b><br>Map, items, lights, sky, glow, particles and the camera, with its movement and its focus.</td>
@@ -43,7 +47,7 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 </table>
 
 - **Choose by picture**: every scene, scenery and take that you exported, with its picture.
-- **[Drag and drop](blender/kkbridge_blender/README.md#drag-and-drop)**: drop a character card on Blender. It reads the metadata of the card, and the character comes.
+- **[Drag and drop](blender/kkbridge_blender/README.md#drag-and-drop)**: characters, outfits and scenes. Blender reads what is inside the picture, and asks which look you want.
 - **[Clothes on any character](docs/clothes-and-looks.md)**: drag an outfit of Koikatsu onto a character, of another game too, and it wears it, with the look you choose. Step by step.
 - **[Characters of other games](blender/kkbridge_blender/README.md#characters-of-other-games)**: they follow the take too, face included, with the bones found on their own.
 
@@ -63,8 +67,12 @@ It is built on the original [KKBridge, by **rintrint**](https://github.com/rintr
 <td width="25%" valign="top"><a href="docs/maps.md"><img src="docs/img/maps.jpg" alt="Maps"></a><br><b><a href="docs/maps.md">Maps</a></b><br>The maps of your own game in the Asset Browser. Drag one, and your character has a place to be.</td>
 </tr>
 <tr>
-<td width="25%" valign="top"><a href="docs/physics.md"><img src="docs/img/physics.jpg" alt="Live physics"></a><br><b><a href="docs/physics.md">Live physics</a></b><br>Hair, skirt and body move while you play the animation, and the clothes stay outside the body.</td>
+<td width="50%" colspan="2" valign="top"><a href="docs/clothes-and-looks.md"><img src="docs/img/clothes-wide.jpg" alt="Clothes"></a><br><b><a href="docs/clothes-and-looks.md">Clothes</a></b><br>Drop an outfit of your game on a character and it wears it: <b>from Koikatsu</b> or <b>from another game</b>. Take off only the skirt, the shoes or a tail, and go back when you want.</td>
 <td width="50%" colspan="2" valign="top"><a href="docs/sliders.md"><img src="docs/img/sliders.jpg" alt="Sliders"></a><br><b><a href="docs/sliders.md">Sliders</a></b><br>The face and body sliders of Koikatsu's character maker inside Blender, with Vibrancy to move the whole body in one go. They work on <b>your Koikatsu characters</b>, clothes and hair included, and on <b>characters of other games</b>. If a part breaks, you fix it with a click.</td>
+</tr>
+<tr>
+<td width="50%" colspan="2" valign="top"><a href="docs/physics.md"><img src="docs/img/physics-wide.jpg" alt="Live physics"></a><br><b><a href="docs/physics.md">Live physics</a></b><br>Hair, skirt and body move while you play the animation, and the legs do not go through the skirt.</td>
+<td width="25%" valign="top"><a href="docs/realistic-look.md"><img src="docs/img/realistic.jpg" alt="The Realistic look"></a><br><b><a href="docs/realistic-look.md">The Realistic look</a></b><br>Skin, hair and cloth that take your light. What it is, which button, and how it is made.</td>
 <td width="25%" valign="top"><a href="docs/kk-print.md"><img src="docs/img/kk-print.jpg" alt="KK Print"></a><br><b><a href="docs/kk-print.md">KK Print</a></b><br>A character as closed STL files for a 3D printer, whole or in pieces, in any pose.</td>
 </tr>
 </table>

@@ -41,7 +41,7 @@ On the sliders of light and picture, 1 is what Showcase has.
 
 | Setting | What it does |
 |---|---|
-| **Skin**, **Hair**, **Clothes**, **Eyes** | The style that draws each part: Showcase, Reference, Anime or PBR. The hair also has Artist, with a thin highlight in zigzag. The eyes do not have Reference |
+| **Skin**, **Hair**, **Clothes**, **Eyes** | The style that draws each part: Showcase, Reference, Anime or [Realistic](realistic-look.md). The hair also has Artist, with a thin highlight in zigzag. The eyes do not have Reference |
 | **Hair shine** | 0 is matte, 0.6 is as designed |
 | **Blush** | The red of the cheeks and the nose. 0 takes it away |
 | **Colour** | How strong the colours of the character are. 0 is black and white |

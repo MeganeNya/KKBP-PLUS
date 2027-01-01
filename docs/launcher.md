@@ -22,11 +22,22 @@ The AppImage brings the parts inside, so it also installs without internet. [MMD
 | Maps | [The maps](maps.md) of your game, as a library |
 | KK Sliders | [Sliders for characters of other games](../blender/kk_sliders/README.md) |
 | KK Print | [STL files for a 3D printer](kk-print.md) |
-| Studio Tools | [Partial Replace](partial-replace.md) |
+| CharaStudio Tools | For CharaStudio, not for Blender. For now it is one tool: [Partial Replace](partial-replace.md), which changes only the hair, the face, the body, the clothes or the accessories of a character |
 
 ## Characters and Outfits
 
-With **Characters** ticked, the next screen shows your cards. Choose one or many, and which outfits they bring:
+![The launcher: your characters and your outfits, with their pictures and their folders](img/launcher-characters.jpg)
+
+With **Characters** ticked, the next screen shows your cards, in the folders you have them in. Click a folder to go in. Choose one card or many, and what goes in the library:
+
+| What goes in the library | How long | When you drag one to your scene |
+|---|---|---|
+| **The characters** | CharaStudio makes them now, around two minutes each | It is there in seconds, with CharaStudio closed |
+| **Only their cards** | Less than a minute for 600 cards, without CharaStudio | It is the same as [dropping the card](../blender/kkbridge_blender/README.md#drag-and-drop): CharaStudio has to be open, it takes around two minutes, and Blender asks for the look |
+
+**Only their cards** is a good way to have your whole chara folder in Blender. It takes very little disk.
+
+With **The characters**, choose also which outfits they bring:
 
 | Outfits | What comes |
 |---|---|
@@ -34,8 +45,8 @@ With **Characters** ticked, the next screen shows your cards. Choose one or many
 | **All** | Every outfit of the card. If two are the same, it comes once |
 | **Choose** | The ones you tick, one or several: only school and swimsuit, for example |
 
-All of them come in one character, and in Blender you [change from one to another](../blender/kkbridge_blender/README.md#several-characters-at-once). It takes around two minutes for each character. CharaStudio has to be open, and the launcher waits until it is. If the game itself is open, close it first: some mods do not let the two work at the same time.
+All of them come in one character, and in Blender you [change from one to another](../blender/kkbridge_blender/README.md#several-characters-at-once). CharaStudio has to be open while they are made, and the launcher waits until it is. If the game itself is open, close it first: some mods do not let the two work at the same time.
 
-**Outfits** takes a few seconds and does not need CharaStudio. It is needed later, when you drag one onto a character.
+**Outfits** shows the clothes of `UserData/coordinate`, also with their pictures and folders. It takes a few seconds and does not need CharaStudio. It is needed later, when you drag one onto a character.
 
 [Back to the start](../README.md)

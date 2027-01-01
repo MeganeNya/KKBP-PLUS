@@ -27,7 +27,7 @@ It installs as `kkbp`, **in place of** the original KKBP. The two cannot be on a
 
 1. Blender 5.2 or newer. Install and enable **MMD Tools**.
 2. Remove the original KKBP if you have it.
-3. Drag `kkbp-9.8.0.zip` into Blender.
+3. Drag `kkbp-9.8.1.zip` into Blender.
 
 ## Credits
 

@@ -117,6 +117,37 @@ def repair(folder):
     return done, lost
 
 
+def solid_hair(folder):
+    """The hair of some accessories (wigs) comes with the same half transparency in the whole texture, and the character is
+    seen through it. In the game that number means something else: its hair is always solid. One that is all clear is a piece
+    that was hidden on purpose, and one with parts more and less clear is cut out: they stay. Returns the names it changed."""
+    names, done = set(), []
+    for file in ('KK_MaterialDataComplete.json', 'KK_MaterialData.json'):
+        try:
+            listed = json.loads((Path(folder) / file).read_text(encoding='utf-8-sig'))
+        except (OSError, ValueError):
+            continue
+        for entry in listed:
+            for material in entry.get('MaterialInformation') or [entry]:
+                if 'hair' in str(material.get('ShaderName', '')).lower():
+                    names.add(material.get('MaterialName', ''))
+    for name in sorted(names):
+        for kind in ('light', 'dark'):
+            image = bpy.data.images.get(f'{name}_{kind}.png')
+            if image is None or not image.size[0] or image.channels != 4:
+                continue
+            data = _pixels(image)
+            low, high = float(data[..., 3].min()), float(data[..., 3].max())
+            if high - low > .03 or not .03 < high < .95:
+                continue
+            data[..., 3] = 1
+            image.pixels.foreach_set(data.ravel())
+            image.update()
+            image.pack()
+            done.append(image.name)
+    return done
+
+
 def message(done, lost):
     text = f'This export has the scene inside its textures. {len(done)} of them were made again from the originals'
     return text + (f'; {len(lost)} have no original: export the character again to have them right.' if lost else '.')

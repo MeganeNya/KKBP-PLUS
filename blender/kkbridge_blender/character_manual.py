@@ -19,7 +19,7 @@ COLOUR, BLUSH = 'Manual colour', 'Manual blush'      # nodes that the sliders mo
 SHADERS = (('SHOWCASE', 'Showcase', 'Shaped by real lights over a base of drawn colour'),
            ('REFERENCE', 'Reference', 'More contrast, with a cold light on one edge and a warm one on the other'),
            ('ANIME', 'Anime', 'Drawn, almost without reflections'),
-           ('PBR', 'PBR', 'Physical material, only what the lights give it'))
+           ('PBR', 'Realistic', 'Like a real thing (PBR material): only what the lights give it'))
 HAIR = (*SHADERS[:3], ('ARTIST', 'Artist', 'Smooth, with a thin highlight drawn in zigzag'), SHADERS[3])
 LAMPS = (('SHOWCASE', 'Showcase', 'Key, fill and two rim lights on the character alone'),
          ('REFERENCE', 'Reference', 'A smaller key light, almost no fill and two strong rim lights'),

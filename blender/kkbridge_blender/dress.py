@@ -33,7 +33,9 @@ KINDS = ('objects', 'meshes', 'armatures', 'collections', 'materials', 'node_gro
 # ---------------------------------------------------------------- on whom
 
 def from_koikatsu(rig):
-    return bool(rig.get(drop.IMPORT_DIR)) and any(obj.get(BODY) for obj in rig.children_recursive)
+    """KKBP marks the body, and the skeleton keeps bones of the game. IMPORT_DIR is no use here: the characters that come in
+    with KKBP's own import button do not have it."""
+    return any(obj.get(BODY) for obj in rig.children_recursive) and any(bone.name.startswith('cf_') for bone in rig.data.bones)
 
 
 def characters(scene):
@@ -519,22 +521,10 @@ def restyle(context, rig, style):
 
 def dropped(full_name):
     """An outfit of the library is only its picture and the place of its file: it goes on the character where it fell."""
-    collection = next((item for item in bpy.data.collections if item.name_full == full_name), None)
-    if collection is None:
+    found = drop.out_of_library(full_name, CLOTHES, INSIDE, 'coordinate')
+    if found is None:
         return
-    context, name = bpy.context, collection.name
-    path, inside = Path(collection.get(CLOTHES, '')), collection.get(INSIDE, '')
-    empties = [obj for obj in context.scene.objects if obj.type == 'EMPTY' and obj.instance_collection == collection]
-    point = empties[-1].matrix_world.translation.copy() if empties else None
-    for obj in empties:
-        bpy.data.objects.remove(obj)
-    if collection.library is None:
-        bpy.data.collections.remove(collection)
-    else:
-        bpy.data.orphans_purge(do_local_ids=False, do_linked_ids=True, do_recursive=True)
-    if not path.is_file() and inside:       # the game is somewhere else now
-        root = drop.game_of(path, context)
-        path = root / 'UserData' / 'coordinate' / inside if root else path
+    context, (path, name, point) = bpy.context, found
     start(context, path, target(context, point), name)
 
 
@@ -623,6 +613,77 @@ class KKBRIDGE_OT_wear(bpy.types.Operator):
         return {'FINISHED'}
 
 
+PART = 'kkbp_part'                      # of KKBP (outfit_skin.py), on a mesh that is only one part of an outfit
+
+
+def splitter():
+    """KKBP's module that separates the parts, if this KKBP has it."""
+    return next((module for name, module in list(drop.sys.modules.items())
+                 if name.endswith('kkbp.extras.outfit_skin') and hasattr(module, 'split')), None)
+
+
+def pieces(rig):
+    """The parts of the outfits of a character that are not of an outfit that is put away."""
+    if from_koikatsu(rig):
+        shown = [obj for obj in rig.children_recursive if PART in obj and obj.get('outfit') and obj.name in bpy.context.view_layer.objects]
+    else:
+        now = worn_by(rig)
+        shown = [obj for collection in outfits_of(rig) if collection[WORN] == now for obj in collection.objects if PART in obj]
+    return sorted(shown, key=lambda obj: (str(obj[PART]).startswith('Accessory'), str(obj[PART])))
+
+
+class KKBRIDGE_OT_split(bpy.types.Operator):
+    bl_idname = 'kkbridge.split_outfit'
+    bl_label = 'Split into parts'
+    bl_description = ('Makes one object of each part of the outfit that is on: top, skirt, shoes, each accessory... '
+                      'Then you can take one off, for example a tail')
+    bl_options = {'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == 'OBJECT' and splitter() is not None and target(context) is not None
+
+    def execute(self, context):
+        rig, module = target(context), splitter()
+        style, koikatsu = style_of(context.scene, rig), from_koikatsu(rig)
+        meshes = module.worn(context, rig) if koikatsu else [obj for collection in outfits_of(rig) if collection[WORN] == worn_by(rig)
+                                                             for obj in collection.objects if obj.type == 'MESH']
+        meshes = [obj for obj in meshes if PART not in obj]
+        if not meshes:
+            self.report({'ERROR'}, 'There is no outfit in one piece on this character')
+            return {'CANCELLED'}
+        redo = style is not None and character_toon.is_anime(rig)      # its drawn outline is made from whole meshes
+        if redo:
+            character_toon.restore(rig)
+        module.mark_parts(rig, module.export_of(context, rig))
+        count = len(module.split(context, meshes))
+        if redo:
+            restyle(context, rig, style)
+        select(context, rig)
+        self.report({'INFO'}, f'{count} parts')
+        return {'FINISHED'}
+
+
+class KKBRIDGE_OT_part(bpy.types.Operator):
+    bl_idname = 'kkbridge.outfit_part'
+    bl_label = 'Take off or put on'
+    bl_description = 'Takes this part off, or puts it back. Nothing is deleted'
+    bl_options = {'UNDO', 'INTERNAL'}
+
+    name: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        obj = context.scene.objects.get(self.name)
+        if obj is None:
+            return {'CANCELLED'}
+        off = not obj.hide_render
+        for one in (obj, *(line for mesh, line in character_toon.outlines([obj]))):
+            one.hide_render = one.hide_viewport = off
+            if not off:
+                one.hide_set(False)
+        return {'FINISHED'}
+
+
 class KKBRIDGE_OT_dress_cancel(bpy.types.Operator):
     bl_idname = 'kkbridge.dress_cancel'
     bl_label = 'Stop'
@@ -674,7 +735,16 @@ class KKBRIDGE_PT_clothes(bpy.types.Panel):
         elif hasattr(bpy.types, 'KKBP_MT_outfits'):
             layout.menu('KKBP_MT_outfits', text='Change outfit', icon='MATCLOTH')
         layout.operator(KKBRIDGE_OT_put_on.bl_idname, icon='ADD')
+        parts = pieces(rig)
+        if parts:
+            column = layout.column(align=True)
+            column.label(text='Parts: untick what you do not want')
+            for obj in parts:
+                column.operator(KKBRIDGE_OT_part.bl_idname, text=str(obj[PART]), depress=not obj.hide_render,
+                                icon='CHECKBOX_DEHLT' if obj.hide_render else 'CHECKBOX_HLT').name = obj.name
+        elif splitter() is not None:
+            layout.operator(KKBRIDGE_OT_split.bl_idname, icon='MOD_EXPLODE')
         layout.label(text='Or drag one from the library onto it' if context.mode == 'OBJECT' else 'To drag one, go to Object Mode')
 
 
-CLASSES = (KKBRIDGE_OT_card_of, KKBRIDGE_OT_put_on, KKBRIDGE_OT_wear, KKBRIDGE_OT_dress_cancel, KKBRIDGE_PT_clothes)
+CLASSES = (KKBRIDGE_OT_card_of, KKBRIDGE_OT_put_on, KKBRIDGE_OT_wear, KKBRIDGE_OT_split, KKBRIDGE_OT_part, KKBRIDGE_OT_dress_cancel, KKBRIDGE_PT_clothes)
