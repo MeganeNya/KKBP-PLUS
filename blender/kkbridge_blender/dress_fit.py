@@ -28,6 +28,8 @@ IN_FOOT = 0.98                          # weight of a foot that is hidden whole 
 SMALL = 2.5e-4                          # square metres: what looks wrong in less than this is only an edge
 GAP = 0.0035                            # metres between the skin and the cloth, on a body of 1.6 m
 SEE_THROUGH = re.compile(r'panst|lens|glass', re.I)        # materials of the game that let see what is behind
+CLEAR, KNOWN_CLEAR = 'kkbridge_clear', {}      # attribute of the faces of the clothes that let see what is behind
+OPAQUE = 0.97                               # how much of a face has to be seen for it to be cloth: at the edge of a top, or in lace, the skin stays
 SKIRT = re.compile(r'(^|[-_])(cf_)?[jds]_?_?sk[_-]', re.I)
 PARTS = {'arm': 'upper_arm', 'elbow': 'lower_arm', 'wrist': 'hand', 'leg': 'thigh', 'knee': 'shin', 'ankle': 'foot', 'toe': 'toe'}
 FINGERS = {'thumb': 'thumb', 'indexfinger': 'index', 'middlefinger': 'middle', 'ringfinger': 'ring', 'littlefinger': 'little'}
@@ -301,8 +303,68 @@ def turn_normals(obj, old, new):
 
 
 def opaque_faces(obj, start=0):
-    thin = {number for number, slot in enumerate(obj.material_slots) if slot.material and SEE_THROUGH.search(slot.material.name)}
-    return [[start + index for index in face.vertices] for face in obj.data.polygons if face.material_index not in thin]
+    return [[start + index for index in face.vertices] for face, clear in zip(obj.data.polygons, clear_faces(obj)) if not clear]
+
+
+def clear_faces(obj):
+    """Which faces let see what is behind: tights and lenses, and where the picture of the material is see-through. A bodysuit
+    of the game can be a whole body of which only a top is seen: the rest is not cloth, and the skin there is not hidden."""
+    mesh, saved = obj.data, obj.data.attributes.get(CLEAR)
+    if saved is not None and saved.domain == 'FACE' and len(saved.data) == len(mesh.polygons):
+        clear = np.empty(len(saved.data), bool)
+        saved.data.foreach_get('value', clear)
+        return clear
+    key = mesh.session_uid, len(mesh.polygons), tuple(slot.material.name if slot.material else '' for slot in obj.material_slots)
+    if key not in KNOWN_CLEAR:
+        KNOWN_CLEAR[key] = look_through(obj)
+    return KNOWN_CLEAR[key]
+
+
+def look_through(obj):
+    """The same, read from the materials."""
+    mesh = obj.data
+    of_material, starts, sizes = (np.empty(len(mesh.polygons), np.int32) for _ in range(3))
+    for name, values in ('material_index', of_material), ('loop_start', starts), ('loop_total', sizes):
+        mesh.polygons.foreach_get(name, values)
+    clear, layer = np.zeros(len(of_material), bool), mesh.uv_layers.get('uv_main') or mesh.uv_layers.active
+    spots = np.zeros((len(mesh.loops), 2), np.float32)
+    if layer is not None:
+        layer.uv.foreach_get('vector', spots.ravel())
+    for number, slot in enumerate(obj.material_slots):
+        faces = np.flatnonzero(of_material == number)
+        if slot.material is None or not len(faces):
+            continue
+        if SEE_THROUGH.search(slot.material.name):
+            clear[faces] = True
+            continue
+        node = slot.material.node_tree.nodes.get('_light.png') if slot.material.node_tree else None
+        image = node.image if node and node.type == 'TEX_IMAGE' else None
+        if layer is None or image is None or image.channels != 4 or not min(image.size):
+            continue
+        width, height = image.size
+        pixels = np.empty(width * height * 4, np.float32)
+        image.pixels.foreach_get(pixels)
+        alpha = pixels[3::4].reshape(height, width)
+        if alpha.min() > 0.9:
+            continue
+        face = np.repeat(np.arange(len(faces)), sizes[faces])       # of each of its corners
+        corner = np.concatenate([np.arange(start, start + size) for start, size in zip(starts[faces], sizes[faces])])
+        middle = np.stack([np.bincount(face, spots[corner, axis]) for axis in (0, 1)], 1) / sizes[faces][:, None]
+        seen = np.zeros(len(faces))
+        for share in 0.0, 0.45, 0.9:                                # from the middle of the face to close to its corners
+            place = (middle[face] + (spots[corner] - middle[face]) * share) % 1
+            found = alpha[np.minimum((place[:, 1] * height).astype(int), height - 1), np.minimum((place[:, 0] * width).astype(int), width - 1)]
+            seen += np.bincount(face, found) / sizes[faces] / 3
+        clear[faces] = seen < OPAQUE
+    return clear
+
+
+def keep_clear(obj):
+    """Write it on the mesh, while it has the materials of its export: the looks change them."""
+    clear = look_through(obj)
+    if CLEAR in obj.data.attributes:
+        obj.data.attributes.remove(obj.data.attributes[CLEAR])
+    obj.data.attributes.new(CLEAR, 'BOOLEAN', 'FACE').data.foreach_set('value', clear)
 
 
 def garments(obj):
@@ -312,12 +374,14 @@ def garments(obj):
     return [known.index(name) for name in names]
 
 
-def without_inner(obj, points, tree, foot):
+def without_inner(obj, points, tree, foot, hung):
     """Take away what another layer of the same outfit has over it, up to HEM behind the edge: in the game it is there and
     nobody sees it, but on another body it would come through. tree: the skin of the mannequin. foot: the vertices of the
-    feet, where less is kept under the shoe.
+    feet, where less is kept under the shoe. hung: the ones of what only hangs from a bone, like a tail or a pin: it covers
+    nothing, and on another body the cut under it would be seen.
     Returns how many went away, and which of the ones that stay have another layer over them."""
-    outer = BVHTree.FromPolygons(points.tolist(), opaque_faces(obj))
+    opaque = [face for face in opaque_faces(obj) if not hung[face[0]]]
+    outer = BVHTree.FromPolygons(points.tolist(), opaque)
 
     def covered(point, reach=0.05):
         near, normal, _face, distance = tree.find_nearest(point, 0.06)
@@ -331,7 +395,7 @@ def without_inner(obj, points, tree, foot):
     for one in np.unique(garment[under]):               # one that is inside of others and touches them comes out on another body
         mine = garment == one
         if under[mine].mean() > 0.6 and np.count_nonzero(~mine):
-            others = BVHTree.FromPolygons(points.tolist(), [face for face in opaque_faces(obj) if garment[face[0]] != one])
+            others = BVHTree.FromPolygons(points.tolist(), [face for face in opaque if garment[face[0]] != one])
             found = [others.find_nearest(Vector(point), 0.05) for point in points[mine]]
             over = np.array([distance if near is not None else 1.0 for near, _normal, _face, distance in found])
             if (over < 0.05).mean() > 0.6:
@@ -655,6 +719,22 @@ def write_weights(obj, table, bones, keep=8, least=0.01):
             group.add((int(row),), float(small[row, column]), 'REPLACE')
 
 
+def followed(obj, mannequin, base, seen):
+    """What each vertex of a garment follows: the parts of the body, how much of each one, how much of it only hangs from a
+    bone, {vertex group: (part, that bone)} and the weights that count."""
+    vertex, group, weight = weights_of(obj)
+    names = {item.index: item.name for item in obj.vertex_groups}
+    parts = {number: group_of(mannequin, name, base['index'], base['groups'], seen) for number, name in names.items()
+             if name in mannequin.data.bones}
+    known = np.array([g in parts for g in group], bool)
+    vertex, group, weight = vertex[known], group[known], weight[known]
+    kinds, count = sorted({part for part, _ in parts.values()}), len(obj.data.vertices)
+    share, alone = np.zeros((count, len(kinds))), np.zeros(count)
+    np.add.at(share, (vertex, np.array([kinds.index(parts[g][0]) for g in group], int)), weight)
+    np.add.at(alone, vertex, weight * np.array([bool(parts[g][1]) for g in group], float))
+    return kinds, share / np.maximum(share.sum(1, keepdims=True), 1e-9), alone, parts, (vertex, group, weight)
+
+
 # ---------------------------------------------------------------- all together
 
 def fit(clothes, body, mannequin, rig, number='00'):
@@ -692,25 +772,16 @@ def fit(clothes, body, mannequin, rig, number='00'):
         obj.data = obj.data.copy() if obj.data.users > 1 else obj.data
         if obj.data.shape_keys:
             obj.shape_key_clear()
+        keep_clear(obj)
         points = coordinates(obj, fitting.in_rig(obj, mannequin))
         keep_normals(obj, fitting.in_rig(obj, mannequin))
         tight = finer(obj, points * size, signed(first_tree, points)[0] * size)
         points = coordinates(obj, fitting.in_rig(obj, mannequin))
         ankle = base['joints']['foot.L'][2]
-        inner, under = without_inner(obj, points, first_tree, (points * size + move)[:, 2] < ankle + 0.03)
+        hung = followed(obj, mannequin, base, seen)[2] > 0.9
+        inner, under = without_inner(obj, points, first_tree, (points * size + move)[:, 2] < ankle + 0.03, hung)
         points = coordinates(obj, fitting.in_rig(obj, mannequin))
-        vertex, group, weight = weights_of(obj)
-        names = {item.index: item.name for item in obj.vertex_groups}
-        parts = {number: group_of(mannequin, name, base['index'], base['groups'], seen) for number, name in names.items()
-                 if name in mannequin.data.bones}
-        known = np.array([g in parts for g in group], bool)
-        vertex, group, weight = vertex[known], group[known], weight[known]
-        kinds = sorted({part for part, _ in parts.values()})
-        share = np.zeros((len(points), len(kinds)))
-        np.add.at(share, (vertex, np.array([kinds.index(parts[g][0]) for g in group], int)), weight)
-        alone = np.zeros(len(points))
-        np.add.at(alone, vertex, weight * np.array([bool(parts[g][1]) for g in group], float))
-        share /= np.maximum(share.sum(1, keepdims=True), 1e-9)
+        kinds, share, alone, parts, (vertex, group, weight) = followed(obj, mannequin, base, seen)
         hung, rigid = alone > 0.9, []
         if hung.any():
             firsts = sorted({first for _part, first in parts.values()})
@@ -766,7 +837,7 @@ def fit(clothes, body, mannequin, rig, number='00'):
     close = private.hips | private.chest               # and the folds between those points
     close |= distance_to(skin_points[close], skin_points) < 0.01
     inner = ~surface | in_another_piece(skin_tree, skin_points, normals_of(skin_mesh, fitting.in_rig(skin_mesh, rig)))
-    report['hidden'] = cover(rig, clothes, [skin_mesh, *stay], fitting.in_rig, [foot(1), foot(-1)], number, trimmed, bound, close,
+    report['hidden'] = cover(rig, clothes, [skin_mesh, *stay], fitting.in_rig, [foot(1), foot(-1)], number, trimmed, bound, close, private.core,
                              {obj.name: hung for obj, _there, _share, _kinds, hung, *_ in ready}, inner)
     hung = {obj.name: hung for obj, _there, _share, _kinds, hung, *_ in ready}
     report['mended'] = mend(rig, clothes, skin_mesh, stay, fitting.in_rig, number, ~inner, hung)
@@ -776,10 +847,10 @@ def fit(clothes, body, mannequin, rig, number='00'):
 
 class Private:
     """What is never left without cloth: rows of the skin, the heights between which own shorts can be cut, and the ones
-    where an own top is."""
+    where an own top is. core: the middle of both, which no hem shows however loose it is."""
 
-    def __init__(self, hips, chest, crotch, lowest, top):
-        self.hips, self.chest, self.crotch, self.lowest, self.top = hips, chest, crotch, lowest, top
+    def __init__(self, hips, chest, crotch, lowest, top, core):
+        self.hips, self.chest, self.crotch, self.lowest, self.top, self.core = hips, chest, crotch, lowest, top, core
 
 
 def private_parts(skin_mesh, own, groups, joints):
@@ -799,14 +870,16 @@ def private_parts(skin_mesh, own, groups, joints):
     crotch = max(crotch, hip - 0.25 * leg)
     lower = (share['trunk'] + share['thigh'] > 0.5) & (height > crotch - 0.02 * leg) & (height < hip + 0.1 * leg)
     upper, tips = np.zeros(len(own), bool), []
+    core = lower & (np.abs(own[:, 0]) < 0.12 * leg) & (height < crotch + 0.6 * (hip - crotch))
     for side in 1, -1:
         front = np.flatnonzero(trunk & (own[:, 0] * side > 0.1 * chest) & (height > hips + 0.35 * chest) & (height < hips + 0.85 * chest))
         if len(front):
             tip = own[front[np.argmin(own[front, 1])]]
             tips.append(tip[2])
             upper |= trunk & (np.linalg.norm(own - tip, axis=1) < 0.13 * chest)
+            core |= trunk & (np.linalg.norm(own - tip, axis=1) < 0.07 * chest)
     around = (min(tips) - 0.2 * chest, max(tips) + 0.1 * chest) if tips else (hips, neck)
-    return Private(lower, upper, crotch, hip - 0.3 * leg, around)
+    return Private(lower, upper, crotch, hip - 0.3 * leg, around, core)
 
 
 def outside(skin_mesh, skin_points, ways, rows):
@@ -1103,6 +1176,24 @@ def over_it(tree, places, normals, reach):
     return under
 
 
+def peeps(cloth, body, places, normals, least=2):
+    """The points of the skin that are seen from outside although they have cloth over them, because it is loose there; and the
+    ones that could be: all but the ones that come through the cloth, which have to be hidden."""
+    seen, free, views = np.zeros(len(places), bool), np.ones(len(places), bool), sphere(64)
+    for row, (point, normal) in enumerate(zip(places, normals)):
+        start, out, found = Vector(point + normal * 1e-3), Vector(normal), 0
+        if cloth.ray_cast(start, out, 0.08)[0] is None and cloth.ray_cast(start, -out, 0.016)[0] is not None:
+            free[row] = False
+            continue
+        for view in map(Vector, views[views @ normal > 0.25]):
+            if cloth.ray_cast(start, view)[0] is None and body.ray_cast(start, view)[0] is None:
+                found += 1
+                if found == least:
+                    seen[row] = True
+                    break
+    return seen, free
+
+
 def come_out(tree, obj, places, normals, part, ring):
     """The vertices of ring with a face that is over the cloth somewhere, in what is seen of it: big faces cross it even
     if their corners are behind. part: of each vertex, hidden over 0.5."""
@@ -1234,12 +1325,12 @@ def uncover(rig, meshes, parts, number, whole_outfit, marks=None, reach=0.03):
         modifier.vertex_group = now
 
 
-def cover(rig, clothes, meshes, inside, feet, number, also, never, close, loose, inner, reach=0.03):
+def cover(rig, clothes, meshes, inside, feet, number, also, never, close, core, loose, inner, reach=0.03):
     """Hide what the clothes have over it, as the game does, so it never comes through when the character moves. Nothing is
     deleted: it is a Mask modifier. Behind tights and lenses everything stays. feet: for each one, a function that
     says which points are in it; if the shoe has most of the skin, the foot is hidden whole. The skin is the first of the
     meshes. also: {mesh: rows} that are hidden too; never: the ones that are not. close: rows
-    of the skin that are hidden up to the hem. loose: for each of the clothes, the points of what only hangs from a bone, like
+    of the skin that are hidden up to the hem. core: the ones of them that are so under a loose hem too. loose: for each of the clothes, the points of what only hangs from a bone, like
     glasses or a pin, that hides nothing. inner: the rows of the skin that are inside of the body, which go with what is
     around them. Returns {mesh: vertices hidden}."""
     points, faces, hidden = [], [], {}
@@ -1269,6 +1360,13 @@ def cover(rig, clothes, meshes, inside, feet, number, also, never, close, loose,
         rows = np.flatnonzero(under)                    # behind the hem the body stays
         if len(rows) and not under.all():
             under[rows] = distance_to(places[~under], places[rows]) > (np.where(close[rows], 0.004, 0.025) if obj == meshes[0] else 0.025)
+            if obj == meshes[0]:                        # and under a loose hem, or in a hole for a tail, what is seen of it
+                own = BVHTree.FromPolygons(places.tolist(), [tuple(face.vertices) for face in obj.data.polygons])
+                rows, seen, links = np.flatnonzero(under & ~core & ~inner), np.zeros((2, len(places)), bool), edges_of(obj.data)
+                seen[0, rows], seen[1, rows] = peeps(tree, own, places[rows], ways[rows])
+                beside_it = links[seen[0][links].any(1)].ravel()     # and one face more, so that its edge is not in sight
+                under &= ~seen[0]
+                under[beside_it[seen[1][beside_it]]] = False
         part = None
         if obj == meshes[0]:                            # one face at least, when they are bigger than that
             edges = edges_of(obj.data)

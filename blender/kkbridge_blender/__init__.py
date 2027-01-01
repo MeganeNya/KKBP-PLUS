@@ -1,7 +1,7 @@
 bl_info = {
     'name': 'KKBridge: import corrected animation',
     'author': 'Codex',
-    'version': (0, 30, 0),
+    'version': (0, 30, 1),
     'blender': (5, 2, 0),
     'location': '3D View > N > KKBridge',
     'description': 'Imports body motion and original face channels with VMD and a KKBridge capture.',

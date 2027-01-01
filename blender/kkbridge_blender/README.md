@@ -4,6 +4,8 @@ Your whole CharaStudio scene in Blender: the characters with [KKBP](../../docs/c
 
 ![A CharaStudio scene opened in Blender with KKBridge](../../docs/img/kkbridge-hero.jpg)
 
+**Without the launcher**: <a href="../../../../releases/latest/download/Blender-KKBridge.zip"><img src="../../docs/img/get-blender-kkbridge.png" height="31" alt="Download KKBridge for Blender"></a> <a href="../../../../releases/latest/download/CharaStudio-Studio-Motion.zip"><img src="../../docs/img/get-studio-motion.png" height="31" alt="Download Studio Motion for CharaStudio"></a> <a href="../../../../releases/latest/download/CharaStudio-KKBridge.zip"><img src="../../docs/img/get-studio-kkbridge.png" height="31" alt="Download KKBridge for CharaStudio"></a> [What it needs and where it goes](../../docs/downloads.md).
+
 ## A whole scene
 
 1. In CharaStudio, open your scene, wait until the map is there and press **EXPORT ALL**, in the KKBridge panel. It plays the animation once while it records. The scene goes to `BepInEx/plugins/KKBridge/out`.
