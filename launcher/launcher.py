@@ -35,7 +35,7 @@ import zipfile
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.5.3"                       # of the launcher, not of what it installs
+VERSION = "1.6.0"                       # of the launcher, not of what it installs
 HERE = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
 DATA = (Path(os.environ.get("APPDATA", Path.home())) / "KKBP Plus" if WINDOWS
@@ -214,13 +214,25 @@ def listed(root, others=()):
     for name, place in [("", root), *others]:
         for file in place.rglob("*.png") if place.is_dir() else ():
             inside = file.parent.relative_to(place).as_posix()
-            found.append((file.stat().st_mtime, file, "/".join(part for part in (name, "" if inside == "." else inside) if part)))
+            try:
+                when = file.stat().st_mtime
+            except OSError:                 # Windows allows names that are too long for Linux
+                continue
+            found.append((when, file, "/".join(part for part in (name, "" if inside == "." else inside) if part)))
     return [(file, folder) for _when, file, folder in sorted(found, key=lambda item: item[0], reverse=True)]
 
 
 def cards(game):
     chara = Path(game) / "UserData" / "chara"
     return listed(chara / "female", [("Male", chara / "male")])
+
+
+def scene_folder(game):
+    """UserData/Studio/scene, as it is written in this game: CharaStudio does not mind the capitals, but Linux does."""
+    folder = Path(game) / "UserData"
+    for name in ("Studio", "scene"):
+        folder = next((f for f in folder.iterdir() if f.name.lower() == name.lower()), folder / name) if folder.is_dir() else folder / name
+    return folder
 
 
 def read_index(file):
@@ -234,7 +246,7 @@ def read_index(file):
 def outfit_files(game):
     """{(clothes file of the game, its size)}, as the library writes them."""
     root = Path(game) / "UserData" / "coordinate"
-    return {(f.relative_to(root).as_posix(), f.stat().st_size) for f in root.rglob("*.png")} if root.is_dir() else set()
+    return {(f.relative_to(root).as_posix(), f.stat().st_size) for f, _folder in listed(root)}
 
 
 def card_picture(file):
@@ -287,15 +299,22 @@ def picture_end(data):
     return len(data)
 
 
-PLACES = {"character": "chara", "outfit": "coordinate"}
+PLACES = {"character": "chara", "outfit": "coordinate", "scene": "Studio/scene"}
+
+
+def place_of(game, kind):
+    return scene_folder(game) if kind == "scene" else Path(game) / "UserData" / PLACES[kind]
 
 
 def by_size(game):
     """{(kind, size): [cards of the game]}: to know whether a dropped one is there already."""
     found = {}
-    for kind, name in PLACES.items():
-        for file in (Path(game) / "UserData" / name).rglob("*.png"):
-            found.setdefault((kind, file.stat().st_size), []).append(file)
+    for kind in PLACES:
+        for file in place_of(game, kind).rglob("*.png"):
+            try:
+                found.setdefault((kind, file.stat().st_size), []).append(file)
+            except OSError:                 # a name that is too long for Linux
+                pass
     return found
 
 
@@ -311,11 +330,11 @@ def keep_card(game, name, data, have):
     mark = data[end:]
     kind = card_kind(mark[:96])
     if kind not in PLACES:
-        raise Stop(f"{name} is not a chara card nor an outfit of Koikatsu")
+        raise Stop(f"{name} is not a chara card, an outfit nor a scene of Koikatsu")
     for file in have.get((kind, len(data)), ()):
         if file.is_file() and file.read_bytes() == data:
             return kind, file
-    root = Path(game) / "UserData" / PLACES[kind]
+    root = place_of(game, kind)
     folder = root / ("male" if re.search(rb"\xa3sex\x00", mark) else "female") / KEPT if kind == "character" else root / KEPT
     folder.mkdir(parents=True, exist_ok=True)
     stem = re.sub(r'[\x00-\x1f<>:"/\\|?*]', "_", Path(name).stem).strip(" .")[:120] or "Card"
@@ -550,7 +569,8 @@ class Inventory:
         clothes, kept = outfit_files(self.game), {(entry["file"], entry["size"]) for entry in read_index(library / "Outfits" / "outfits.json").values() if entry.get("ready")}
         return {"ready": True, "parts": self.states, "outfits": {"count": len(clothes), "missing": len(clothes - kept)}, "poses": {k: len(missing) for k, (_, missing) in self.poses.items()},
                 "in_blender": {"poses": self.poses_had.total, "animations": self.animations.total, "maps": self.maps_had.total,
-                               "characters": len(read_index(library / "Characters" / "characters.json"))},
+                               "characters": len(read_index(library / "Characters" / "characters.json")),
+                               "scenes": len(read_index(library / "Scenes" / "scenes.json"))},
                 "animations": total(self.groups()), "maps": total(self.maps())}
 
 
@@ -627,6 +647,8 @@ class Work:
             self.plan += [("record", f"{what.capitalize()} from CharaStudio", self.record), ("assets", "Create the assets in Blender", self.assets)]
         if "outfits" in self.ticked:
             self.plan.append(("outfits", "Outfits" if choice.get("clothes_shelf") == "cards" else "Outfits from CharaStudio", self.outfits))
+        if "scenes" in self.ticked:
+            self.plan.append(("scenes", "Scenes from CharaStudio", self.scenes))
         if "characters" in self.ticked:
             self.plan.append(("characters", "Chara cards", self.chara_cards) if choice.get("shelf") == "cards" else ("characters", "Characters from CharaStudio", self.characters))
         Log.write(f"Install {', '.join(sorted(self.ticked)) or 'updates'}. Blender: {self.blender}. Game: {self.game}. CharaStudio open: {running('CharaStudio')}. Blender open: {running('blender')}")
@@ -677,7 +699,7 @@ class Work:
             Log.write(f"Stopped in «{self.now['name']}»: {error}")
             if not self.cancelled:
                 Log.tail("what Blender said", self.temp / "library.txt")
-                if self.now["id"] in ("record", "characters", "outfits"):
+                if self.now["id"] in ("record", "characters", "outfits", "scenes"):
                     Log.tail("CharaStudio's own log", self.game / "BepInEx" / "LogOutput.log")
             self.clean()
             self.now["state"] = "failed"
@@ -1046,6 +1068,20 @@ print('KKBPPLUS 1')""")
         self.add_library(library, "Characters")
         self.say("Ready")
 
+    def scenes(self):
+        """The scenes that were chosen: CharaStudio opens them one by one and exports the parts that were ticked."""
+        library, parts = Path(self.choice["library"]).expanduser(), self.choice["scene_parts"]
+        result = self.with_studio(self.bridge_worker(), {
+            "library": str(library), "stop": str(self.temp / "stop"), "root": str(scene_folder(self.game)), "scenes": self.choice["scenes"], "parts": parts,
+            "before": self.in_game("")})
+        if not result["made"] and not result["outfits"]:
+            raise Stop(". ".join(result["failed"]) or "No scene was made")
+        self.notes += [f"{count(len(result['made']), 'scene')} in the library"] * bool(result["made"])
+        self.notes += [f"{count(result['outfits'], 'outfit')} of their characters in the library"] * bool(result["outfits"])
+        self.notes += [f"Not made: {line}" for line in result["failed"]] + result["notes"][:8]
+        self.add_library(library, "Scenes" if result["made"] else "Outfits")
+        self.say("Ready")
+
     def with_studio(self, worker, settings):
         """make_library for what CharaStudio exports. It ends if CharaStudio is closed."""
         opening = self.open_studio()
@@ -1263,19 +1299,28 @@ class Page(BaseHTTPRequestHandler):
                  "there": (size := (name, f.stat().st_size)) in kept, "ready": bool(kept.get(size, {}).get("ready"))}
                 for i, ((f, folder), name) in enumerate(zip(found, names))]
 
+    def on_scenes(self, asked):
+        root = scene_folder(asked["path"])
+        found = listed(root)
+        Page.pictures["/scene"] = [file for file, _folder in found]
+        kept = {(entry["file"], entry["size"]) for entry in read_index(Path(asked["library"]).expanduser() / "Scenes" / "scenes.json").values()} if asked.get("library") else set()
+        names = [f.relative_to(root).as_posix() for f in Page.pictures["/scene"]]
+        return [{"i": i, "path": name, "name": card_name(f), "folder": folder, "there": (name, f.stat().st_size) in kept}
+                for i, ((f, folder), name) in enumerate(zip(found, names))]
+
     def on_dropped(self, asked):
         """What each dropped file is. marks: what comes after the picture of each one, in latin-1"""
         Page.have = asked["game"], by_size(asked["game"])
         return [card_kind(mark.encode("latin-1")) for mark in asked["marks"]]
 
     def keep(self, asked, data):
-        """One dropped card, whole. Returns its path as on_cards and on_outfits give it."""
+        """One dropped card, whole. Returns its path as on_cards, on_outfits and on_scenes give it."""
         if not check_game(asked["game"])["ok"]:
             raise Stop("Choose the folder of your Koikatsu")
         if Page.have[0] != asked["game"]:
             Page.have = asked["game"], by_size(asked["game"])
         kind, file = keep_card(asked["game"], asked["name"], data, Page.have[1])
-        return {"kind": kind, "path": str(file) if kind == "character" else file.relative_to(Path(asked["game"]) / "UserData" / "coordinate").as_posix()}
+        return {"kind": kind, "path": str(file) if kind == "character" else file.relative_to(place_of(asked["game"], kind)).as_posix()}
 
     def on_folder(self, asked):
         """The folders inside one, to choose it in the page."""
@@ -1296,13 +1341,15 @@ class Page(BaseHTTPRequestHandler):
         for answer in (game, blender):
             if not answer["ok"]:
                 raise Stop(answer["text"])
-        if ({"poses", "animations", "maps", "characters"} & set(asked["parts"]) or "outfits" in asked["parts"] and asked.get("clothes_shelf") != "cards") and game["missing"]:
+        if ({"poses", "animations", "maps", "characters", "scenes"} & set(asked["parts"]) or "outfits" in asked["parts"] and asked.get("clothes_shelf") != "cards") and game["missing"]:
             raise Stop("Your Koikatsu needs " + " and ".join(game["missing"]))
         if {"poses", "animations"} & set(asked["parts"]):
             if not Path(asked.get("card") or "").is_file():
                 raise Stop("Choose the character for the pictures")
         if "characters" in asked["parts"] and not all(Path(card).is_file() for card in asked.get("characters") or [""]):
             raise Stop("Choose the characters")
+        if "scenes" in asked["parts"] and not (asked.get("scenes") and asked.get("scene_parts")):
+            raise Stop("Choose the scenes, and what to bring of them")
         save_settings(**{k: asked[k] for k in ("game", "blender", "library", "studio_command", "parts") if k in asked and not (k == "parts" and asked.get("update"))})
         wanted = (asked["game"], asked["blender"], asked["library"])
         if Page.inventory is None or Page.inventory.asked != wanted or Page.inventory.error or Page.work:

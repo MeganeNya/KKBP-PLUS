@@ -8,7 +8,7 @@ One window that puts everything in its place, in your Blender and in your game.
 2. Tick what you want, or **Select all**. Nothing is ticked at first. It says what you already have, what is old and what is missing.
 3. Press **Install**. What it replaces is copied to a backup first.
 
-[Characters](#characters) · [Outfits](#outfits) · [Poses and animations](poses-and-animations.md) · [Maps](maps.md) · [Drop your cards on the window](#drop-your-cards-on-the-window) · [Put them in your scene](#put-them-in-your-scene) · [CharaStudio and Blender open](#charastudio-and-blender-open) · [The log](#if-something-goes-wrong-the-log)
+[Characters](#characters) · [Outfits](#outfits) · [Scenes](#scenes) · [Poses and animations](poses-and-animations.md) · [Maps](maps.md) · [Drop your cards on the window](#drop-your-cards-on-the-window) · [Put them in your scene](#put-them-in-your-scene) · [CharaStudio and Blender open](#charastudio-and-blender-open) · [The log](#if-something-goes-wrong-the-log)
 
 When there is a newer release it says so, with what is new, and updates what you have only if you want.
 
@@ -22,11 +22,12 @@ The AppImage brings the parts inside, so it also installs without internet. [MMD
 | Outfits | Your coordinates, the clothes saved in your Koikatsu, [in the asset library](#outfits) with their picture. [Drag one onto a character](../blender/kkbridge_blender/README.md#clothes-on-any-character) |
 | Poses, Animations, Loops | [The library](poses-and-animations.md) with what your game has |
 | Maps | [The maps](maps.md) of your game, as a library |
+| Scenes | Your CharaStudio scenes, whole or only the parts that you want, [in the asset library](#scenes) |
 | KK Sliders | [Sliders for characters of other games](../blender/kk_sliders/README.md) |
 | KK Print | [STL files for a 3D printer](kk-print.md) |
 | CharaStudio Tools | For CharaStudio, not for Blender. For now it is one tool: [Partial Replace](partial-replace.md), which changes only the hair, the face, the body, the clothes or the accessories of a character |
 
-Before you start, the bottom of the window tells you around how long it will take and how much disk: for characters, outfits, animations and maps.
+Before you start, the bottom of the window tells you around how long it will take and how much disk: for characters, outfits, scenes, animations and maps.
 
 ## Characters
 
@@ -64,21 +65,50 @@ All of them come in one character, and in Blender you [change from one to anothe
 
 Each outfit is saved once, and it takes the body of whoever wears it. Some bring hair: choose **Like the character**, and it takes the colours of their hair, or **Original**. You can [change it later in Blender](clothes-and-looks.md#the-hair-of-an-outfit).
 
+## Scenes
+
+![The launcher: your scenes with their pictures and their folders, and what to bring of them](img/launcher-scenes.jpg)
+
+**Scenes** shows what you have in `UserData/Studio/scene`, with the picture of each one. Tick one or many, and choose what to bring of them: **Everything**, or only some parts.
+
+| Part | What it is |
+|---|---|
+| **Scenery** | The map, the objects and the lights, with their animation |
+| **Characters** | As they are in the scene: with those clothes, materials and faces |
+| **Motion** | The body, the hands, the face and the eyes, as the Timeline moves them |
+| **Physics** | The hair, the skirts and the rest as CharaStudio moved them: [the author's physics](physics.md#live-physics-or-the-authors-physics). It needs **Characters** and **Motion** |
+| **Camera** | The one of the scene, with its movement. It needs **Scenery** or **Motion** |
+| **Clothes** | What each character wears, also as [outfits](#outfits) to put on anybody. It is not in **Everything**: tick it if you want it, it takes two minutes more each |
+
+CharaStudio opens each scene, plays its animation once while it records, and closes it. A short scene with one character takes around a minute and a half. It is the same as opening it yourself and pressing [EXPORT ALL](studio-motion.md), for as many scenes as you want. The files of your scenes do not change.
+
+**CharaStudio must not have a scene open**, because the launcher has to open yours. If it has one, the launcher waits until you save it and press **Reset**. It never closes your work.
+
+### In Blender
+
+Each scene is in the folder **Scenes** of the library, with its picture, and with who is in it, its map, its objects, its lights and its seconds written in the description. Drag it to the 3D view, or double-click it, and choose what to bring this time:
+
+![Blender after dropping a scene of the library: the menu asks for everything, only a character, only the scenery or only the motion](img/scenes-menu.jpg)
+
+**Everything** asks for the look first. The rest is in the page of [KKBridge](../blender/kkbridge_blender/README.md#one-export-many-uses). CharaStudio can be closed.
+
+What CharaStudio wrote stays in your game, in `BepInEx/plugins/KKBridge/out` and `Export_PMX`, and the library only points to it. If you delete those folders, make the scene again.
+
 ## Drop your cards on the window
 
-![The launcher while a folder is dragged over it, and after dropping it: 3 chara cards, 2 of Koikatsu Sunshine and 3 outfits, and what was left out](img/launcher-drop.jpg)
+![The launcher while a folder is dragged over it, and after dropping it: 3 chara cards, 2 of Koikatsu Sunshine, 3 outfits and 2 scenes, and what was left out](img/launcher-drop.jpg)
 
-You do not have to look for them one by one. Drag chara cards, outfits or a whole folder from your file manager to the launcher, all mixed if you want. It looks inside each file and says what it is:
+You do not have to look for them one by one. Drag chara cards, outfits, scenes or a whole folder from your file manager to the launcher, all mixed if you want. It looks inside each file and says what it is:
 
 | It finds | What happens |
 |---|---|
 | Chara cards and outfits | They are ticked, and you go to the screen where you choose how to make them |
-| Scenes of CharaStudio | Left out. They go to Blender with [EXPORT ALL](studio-motion.md) |
+| Scenes of CharaStudio | They are ticked, and the launcher asks [what to bring of them](#scenes): everything, or only the scenery, the characters, the motion, the physics, the camera or the clothes |
 | Chara cards of Koikatsu Sunshine | The launcher makes [a copy for the first Koikatsu](#cards-of-koikatsu-sunshine) and ticks it |
 | Cards of other games | Left out: this game cannot read them |
 | Pictures without a card | Left out. Some websites take the card out of the picture: download the original file |
 
-The ones that your Koikatsu does not have are copied to it, in a folder called `KKBP Plus` inside `UserData/chara` or `UserData/coordinate`. Your own files stay where they are, and a card that you already have is not copied twice.
+The ones that your Koikatsu does not have are copied to it, in a folder called `KKBP Plus` inside `UserData/chara`, `UserData/coordinate` or `UserData/Studio/scene`. Your own files stay where they are, and a card that you already have is not copied twice.
 
 ### Cards of Koikatsu Sunshine
 
@@ -95,16 +125,17 @@ In Blender, open an **Asset Browser** and choose the library **KKBP Plus**. Then
 | A character | To the 3D cursor. It is in the centre until you move it |
 | A map | To its place in the game, also when you drag it |
 | An outfit | On the character that is selected |
+| A scene | It asks what to bring. Everything goes to its place in the game |
 
 ## CharaStudio and Blender open
 
-You do not have to close anything to make characters, outfits, poses, animations or maps.
+You do not have to close anything to make characters, outfits, scenes, poses, animations or maps.
 
 ![The launcher at the end: everything is ready, the library is in the Blender that was open, with Close and Make more](img/launcher-end.jpg)
 
 | What is open | What the launcher does |
 |---|---|
-| **CharaStudio** | It says **It is already open** and uses it. For characters it can have any scene, and it stays as it was. For poses, animations and maps the scene has to be empty |
+| **CharaStudio** | It says **It is already open** and uses it. For characters it can have any scene, and it stays as it was. For scenes, poses, animations and maps its scene has to be empty |
 | **Blender** | The library **KKBP Plus** appears in its Asset Browser on its own, in a second or two |
 | **Blender, asking CharaStudio for something too** | They take turns: the second one waits, says so, and goes on by itself |
 | Nothing | It opens CharaStudio for you, if it knows how, or waits until you open it |

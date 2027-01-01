@@ -94,7 +94,7 @@ class Character:
 
 
 def hidden_take(folder, materials, take_id):
-    """Only suppress recovery of a failed export when both the dump and the whole take are hidden.
+    """Was the character hidden in the scene during the whole take? Then it does not come to Blender either.
 
     A name is not an identity: the newest matching PMX may belong to a visible copy of the same
     character. Missing visibility data or a character becoming visible later must keep the fallback.
@@ -117,6 +117,12 @@ def hidden_take(folder, materials, take_id):
     return False
 
 
+def parts_of(folder):
+    """What the launcher asked for of a scene ({'characters', 'scenery', 'motion', 'physics', 'camera'}), or None: everything."""
+    parts = gallery.read_json(folder / MANIFEST).get('datos', {}).get('partes')
+    return None if parts is None else set(parts)
+
+
 def read_plan(folder):
     """(characters, has scenario, has take, warnings) from todo.json, or guessed from the folder."""
     root = game_root(folder)
@@ -131,10 +137,11 @@ def read_plan(folder):
                 export = root / 'Export_PMX' / item['kkbp']
             physics = folder / item['fisicas'] if item.get('fisicas') else None
             materials = folder / item['materiales'] if item.get('materiales') else None
-            hidden = False
-            if export is None or not (export / EDIT_BONES).is_file():
-                hidden = bool(item.get('error_kkbp')) and hidden_take(folder, materials, item.get('id_toma'))
-                export = None if hidden else newest_export(root, item.get('nombre', ''))
+            hidden = hidden_take(folder, materials, item.get('id_toma'))
+            if hidden:
+                export = None
+            elif export is None or not (export / EDIT_BONES).is_file():
+                export = newest_export(root, item.get('nombre', ''))
             characters.append(Character(item.get('orden', len(characters) + 1), item.get('nombre', ''),
                                         item.get('id_toma', 0), physics if physics and physics.is_file() else None,
                                         export, item.get('error_kkbp'),
@@ -146,6 +153,9 @@ def read_plan(folder):
             if materials and not character.materials:
                 warnings.append(f'{character.label}: missing {materials.name}/materiales.json')
         warnings += data.get('avisos', [])
+        parts = parts_of(folder)
+        if parts is not None and 'characters' not in parts:
+            characters = []         # only their motion, for the ones of another file
         return characters, bool(data.get('escenario')), bool(data.get('toma')), warnings
     # Older folders: one character per take.
     takes = sorted((kkbp_scene.take_name(p), p) for p in folder.glob('*' + kkbp_scene.TAKE_SUFFIX))
@@ -273,7 +283,8 @@ class KKBRIDGE_OT_open_all(bpy.types.Operator):
         if not self.characters and not self.has_scenario:
             self.status(context, 'There is nothing of EXPORT ALL in that folder (no todo.json, no takes, no scenery).', 'ERROR')
             return {'CANCELLED'}
-        self.folder = folder
+        self.folder, self.parts = folder, parts_of(folder)
+        self.has_take = self.has_take and bool(self.characters)
         self.adder = add_character_module()
         self.step = 'personajes'
         self.index = 0
@@ -365,7 +376,12 @@ class KKBRIDGE_OT_open_all(bpy.types.Operator):
                 return True
             for obj in context.view_layer.objects.selected:
                 obj.select_set(False)
-            result = bpy.ops.kkbp.add_character('EXEC_DEFAULT', directory=str(character.export) + '/', filepath='')
+            try:
+                result = bpy.ops.kkbp.add_character('EXEC_DEFAULT', directory=str(character.export) + '/', filepath='')
+            except RuntimeError as error:       # one that fails does not stop the rest of the scene
+                self.problems.append(f'{character.label}: {str(error).strip()}')
+                self.index += 1
+                continue
             if 'FINISHED' not in result or self.adder.Job.current is None:
                 self.problems.append(f'{character.label}: KKBP did not start the import ({self.adder.Job.message})')
                 self.index += 1
@@ -399,7 +415,10 @@ class KKBRIDGE_OT_open_all(bpy.types.Operator):
                 pass
         self.status(context, 'Importing the scenery…')
         context.scene.kkbridge_escenario.folder = str(found)
+        camera = context.scene.camera
         result = bpy.ops.kkbridge.import_scenario('EXEC_DEFAULT')
+        if camera and not self.wants_camera():
+            context.scene.camera = camera
         if 'FINISHED' in result:
             self.done.append('scenery')
         else:
@@ -452,16 +471,15 @@ class KKBRIDGE_OT_open_all(bpy.types.Operator):
         source = camera.get('kk_camara_timeline') if camera else None
         keep = (settings.use_camera and context.scene.kkbridge_todo.scenario and source
                 and Path(source) == (self.folder / 'escenario').resolve())
-        if keep:
-            settings.use_camera = False
+        before = settings.use_camera
+        settings.use_camera = before and not keep and self.wants_camera()
         try:
             result = bpy.ops.kkbridge.import_scene_kkbp('EXEC_DEFAULT')
         finally:
-            if keep:
-                settings.use_camera = True
+            settings.use_camera = before
         if 'FINISHED' in result:
             note = ' Timeline camera.' if keep else ''
-            if (not keep and settings.use_camera and scene.kkbridge_todo.scenario
+            if (not keep and settings.use_camera and self.wants_camera() and scene.kkbridge_todo.scenario
                     and same_static_camera(camera, scene.camera, settings.camera, self.folder)):
                 scene.camera = camera
                 note = ' Still camera with Studio\'s exact angle.'
@@ -469,6 +487,9 @@ class KKBRIDGE_OT_open_all(bpy.types.Operator):
         elif 'already have this take' not in settings.status:
             self.problems.append('take: ' + settings.status)
         return True
+
+    def wants_camera(self):
+        return self.parts is None or 'camera' in self.parts
 
     def assign(self, context, row, character):
         rig = context.scene.objects.get(character.rig_name)

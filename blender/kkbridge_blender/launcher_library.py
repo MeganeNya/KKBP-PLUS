@@ -3,7 +3,7 @@
 blender -b --python-exit-code 7 -P launcher_library.py -- settings.json
 
 settings.json: library (folder), state (the file where the progress goes), stop (a file: when it appears, the work ends),
-and what to make, one of the three:
+and what to make, one of the four:
     cards ([character cards]) and outfits ([slots], or null for the one that each card wears): the same as the panel
         "Export several cards" (export_cards.py). CharaStudio can still be opening: it waits for it.
     clothes (folder UserData/coordinate): each clothes file is <library>/Outfits/<name>.blend.
@@ -14,22 +14,31 @@ and what to make, one of the three:
         puts it on (dress.py).
     chara (folder UserData/chara) and only ([character cards]): the same with the cards, in <library>/Chara cards. Dropped on
         a scene, it is the same as dropping the card (drop.py).
+    scenes ([scene files, as they are inside root]), root (folder UserData/Studio/scene), parts (some of PARTS) and before (what the
+        path of a file has in front for the game: "Z:" with Wine): CharaStudio opens each scene, exports what was chosen of it
+        and leaves it in the folder of KKBridge. The library has its picture, with what there is in it; dropped in a file, it
+        asks what to bring (drop.py). With the part "clothes", the ones of its characters go to Outfits.
 """
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import time
 import traceback
+import uuid
 
 import bpy
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
-from kkbridge_blender import character_library as store, dress, drop, export_cards, ready_clothes  # noqa: E402
+from kkbridge_blender import character_library as store, dress, drop, export_cards, gallery, ready_clothes  # noqa: E402
 
 OPENING = 1200.0                    # seconds that CharaStudio has to open and answer
 CATALOG, INDEX = dress.SHELF, dress.SHELF_INDEX
 CHARAS, CHARAS_INDEX = "Chara cards", "cards.json"
+SCENES, SCENES_INDEX = "Scenes", "scenes.json"
+PARTS = ("scenery", "characters", "motion", "physics", "camera", "clothes")      # of a scene
+SILENCE, CLOTHES_OF_SCENES = 900.0, "KKBP Plus/Scenes"       # seconds that CharaStudio can be still while it exports one
 
 
 class Progress:
@@ -141,6 +150,108 @@ def charas(settings, progress):
     return shelve(settings, progress, root, [Path(file) for file in settings["only"]], CHARAS, CHARAS_INDEX, card)
 
 
+def scenes(settings, progress):
+    root, library, parts = Path(settings["root"]), Path(settings["library"]), [part for part in PARTS if part in settings["parts"]]
+    game = root.parents[2]
+    talk, out, shelf, stop = game / "BepInEx/plugins/KKBridge/blender", game / drop.OUT, library / SCENES, Path(settings["stop"])
+    for folder in (talk, shelf):
+        folder.mkdir(parents=True, exist_ok=True)
+    result, clothes = {"made": [], "failed": [], "notes": [], "outfits": 0}, []
+    for number, inside in enumerate(settings["scenes"]):
+        if stop.exists():
+            break
+        file = root / inside
+
+        def say(text):
+            """CharaStudio says «EXPORT ALL 2/3 · animation, frame 90 of 425»."""
+            text = re.sub(r"(:| in) [A-Z]:[\\/].*", "", text)            # where it saved the files: too long to read while it works
+            step, frame = re.match(r"EXPORT ALL (\d+)/(\d+) · ", text), re.search(r"frame (\d+) of (\d+)", text)
+            share = (int(step[1]) - 1 + (int(frame[1]) / int(frame[2]) if frame else 0)) / int(step[2]) if step else 0
+            progress.say("library", number * 100 + min(99, int(100 * share)), 100 * len(settings["scenes"]),
+                         f"{file.stem}: {text[step.end():] if step else text}" if text else "")
+        try:
+            index = store.read_index(shelf / SCENES_INDEX)
+            name, again = file.stem, 2              # two scenes with the same name in different folders are not the same
+            while any(entry["name"] == name and entry["file"] != inside for entry in index.values()):
+                name, again = f"{file.stem} {again}", again + 1
+            request = {"scene": settings["before"] + str(file), "name": name, "parts": parts, "clothes": CLOTHES_OF_SCENES}
+            answer = ask_studio(talk, request, say, stop)
+            clothes += gallery.read_json(talk / "clothes.json") or []
+            (talk / "clothes.json").unlink(missing_ok=True)
+            if answer.get("folder"):
+                made = scene_asset(file, inside, out / answer["folder"], library, index)
+                index[made] = {"file": inside, "size": file.stat().st_size, "name": name, "parts": parts, "folder": answer["folder"]}
+                store.write_index(shelf / SCENES_INDEX, index)
+                result["made"].append(made)
+                result["notes"] += [f"{name}: {line}" for line in gallery.read_json(out / answer["folder"] / "todo.json").get("avisos", [])]
+        except Exception as error:                      # one that fails does not stop the next ones
+            traceback.print_exc()
+            result["failed"].append(f"{file.stem}: {error}")
+        finally:
+            drop.Turn.leave(talk)
+    if clothes and not stop.exists():
+        root = game / "UserData" / "coordinate"
+        ready = ready_outfits({**settings, "hair": "MATCH"}, progress, root, [root / name for name in clothes])
+        result["outfits"], result["failed"] = len(ready["made"]), result["failed"] + ready["failed"]
+    return result
+
+
+def ask_studio(talk, request, say, stop):
+    """Asks CharaStudio for a scene, when it is not making something for another Blender, and waits. Its last answer."""
+    while not drop.Turn.take(talk) or not drop.Turn.free(talk):
+        say("waiting, CharaStudio is making something for another Blender")
+        if stop.exists():
+            raise RuntimeError("stopped")
+        time.sleep(0.5)
+    for name in ("status.json", "clothes.json", "cancel"):
+        (talk / name).unlink(missing_ok=True)
+    file, began, lost = talk / "request.json", time.monotonic(), None
+    request = {"id": uuid.uuid4().hex, **request}
+    gallery.write_json(talk / "request.new", request)
+    os.replace(talk / "request.new", file)
+    while True:
+        drop.Turn.take(talk)                            # it is still ours
+        answer, waiting = gallery.read_json(talk / "status.json"), file.is_file()
+        if answer.get("id") == request["id"]:
+            if answer["state"] == "done":
+                return answer
+            if answer["state"] == "error":
+                raise RuntimeError(answer["message"])
+            if (drop.Turn.age(talk / "status.json") or 0) > SILENCE:
+                raise RuntimeError("CharaStudio did not finish. Look at its window")
+            say(answer["message"])
+        elif waiting:
+            say("")                                     # CharaStudio is still opening
+            if time.monotonic() - began > OPENING:
+                file.unlink(missing_ok=True)
+                raise RuntimeError("CharaStudio did not answer")
+        else:
+            lost = lost or time.monotonic()
+            if time.monotonic() - lost > drop.LOST:
+                raise RuntimeError("the Studio Motion of this CharaStudio is older and cannot do it. Update it, and open CharaStudio again")
+        if stop.exists():
+            file.unlink(missing_ok=True)
+            (talk / "cancel").touch()                   # if it waits for the user to close their scene
+            raise RuntimeError("stopped")
+        time.sleep(0.5)
+
+
+def scene_asset(file, inside, export, library, index):
+    """The scene in the library: its picture, and what there is in it. One that was there with the same parts is replaced."""
+    plan, place = gallery.read_json(export / "todo.json"), "/".join((SCENES, *Path(inside).parts[:-1]))
+    data, names = plan.get("datos", {}), [str(item.get("nombre", "")).strip() for item in plan.get("personajes", [])]
+    names = [name for name in dict.fromkeys(names) if name]
+    counts = [f"{data[key]} {one if data[key] == 1 else many}" for key, one, many in (("objetos", "object", "objects"), ("luces", "light", "lights")) if data.get(key)]
+    about = [", ".join(names), data.get("mapa") or "", ", ".join(counts), f"{data['segundos']:.0f} seconds of animation" if data.get("segundos") else "Without animation",
+             "It has " + ", ".join(data["partes"]) if data.get("partes") else ""]
+    for old in [old for old, entry in index.items() if entry["folder"] == export.name]:
+        (library / SCENES / old).unlink(missing_ok=True)
+        del index[old]
+    return asset(file, inside, library / SCENES, store.catalog(library, place), {
+        "name": export.name, "tags": ("Scene", *names, *([data["mapa"]] if data.get("mapa") else [])), "key": drop.SCENE, "inside_key": drop.SCENE_INSIDE,
+        "value": str(export / "todo.json"), "inside": f"{export.name}/todo.json", "about": ". ".join(part for part in about if part) + ". Drag it to the 3D view"})
+
+
 def shelve(settings, progress, root, files, place, index_name, read):
     """One asset for each file, with its picture. What is already there, with the same size, is not made again."""
     library = Path(settings["library"])
@@ -170,11 +281,11 @@ def asset(file, inside, folder, catalog, thing):
     """An asset with the picture of a file of the game. Returns its name in the library."""
     collection = bpy.data.collections.new(thing["name"])
     try:
-        collection[thing["key"]], collection[thing["inside_key"]] = str(file), inside
+        collection[thing["key"]], collection[thing["inside_key"]] = thing.get("value", str(file)), thing.get("inside", inside)
         collection.asset_mark()
         collection.asset_data.catalog_id = catalog
         collection.asset_data.description = thing["about"]
-        for tag in ("Koikatsu", thing["tag"]):
+        for tag in ("Koikatsu", *(thing.get("tags") or [thing["tag"]])):
             collection.asset_data.tags.new(tag)
         store.card_picture(collection, file)
         target = store.free_name(folder, thing["name"])
@@ -189,7 +300,7 @@ def main():
     settings = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text(encoding="utf-8"))
     progress = Progress(settings)
     try:
-        result = (characters if "cards" in settings else charas if "chara" in settings else outfits)(settings, progress)
+        result = (scenes if "scenes" in settings else characters if "cards" in settings else charas if "chara" in settings else outfits)(settings, progress)
         progress.say("library done", 1, 1, json.dumps(result, ensure_ascii=False))
     except Exception as error:
         traceback.print_exc()

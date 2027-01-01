@@ -10,6 +10,8 @@ Your whole CharaStudio scene in Blender: the characters with [KKBP](../../docs/c
 2. In Blender, open **N → KKBridge**, press **Choose a scene by its picture** and choose yours.
 3. Choose **Eevee** or **Cycles** and the look, and press **Open all**.
 
+**Without opening them yourself**: [the launcher](../../docs/launcher.md#scenes) shows your scenes with their pictures, exports the ones that you tick, and leaves them in the asset library. You can also drop a scene file on it. Then you drag the scene to Blender.
+
 It brings the map, the items, the lights and their beams, the sky, the particles as they were at that moment, and the camera with its movement and its focus. Three scenes, in both programs:
 
 ![A concert in the snow, in CharaStudio and in Blender](../../docs/img/kkbridge-encore.jpg)
@@ -205,6 +207,12 @@ Nothing is deleted. **N > KKBridge > Clothes** has every outfit that it has worn
 ![In Blender: Split into parts is pressed, the boots are clicked on the character and taken off, and then the glasses](../../docs/img/clothes-pick-part.webp)
 
 Press **Split into parts**. Then click the part on the character, in Object Mode, and press **Take off**. [More](../../docs/clothes-and-looks.md#take-off-one-part)
+
+### Fix by hand
+
+![In Blender: Fix by hand is pressed, a click puts the shoulder under the sweater, and another brings back the skin of the wrist](../../docs/img/clothes-fix.webp)
+
+Does the skin come through the clothes, or is a piece of it missing? Press **Fix by hand** and click the place. Each correction is in a list, and you can take it back. [More](../../docs/clothes-and-looks.md#fix-holes-and-skin-that-comes-through)
 
 ### How the clothes get to another body
 

@@ -21,7 +21,7 @@ using UnityEngine.UI;
 //   fisicas/<n>_<name>.kkmotion   each character's real Studio physics over the Timeline (30 fps)
 //   Export_PMX/<date>_Studio_<name>  each character's KKBP model (KKBP Studio Export, T-pose)
 //   personajes/<n>_<name>/ each character's materials and textures as Studio draws them (materiales.json)
-//   todo.json              what was exported and which take belongs to which character
+//   todo.json              what was exported, which take belongs to which character, and what the scene has ("datos")
 public sealed partial class StudioMotion
 {
     private const string AllButtonLabel = "EXPORT ALL";
@@ -30,6 +30,7 @@ public sealed partial class StudioMotion
     private Text allButtonText;
     private bool exportingAll;
     private bool allStartingVmd;
+    private byte[] allPreview;
     private ConfigEntry<bool> allCharacters, allPhysics, allOnePass;
 
     // NodesConstraints keeps pulling constrained body bones while KKBP poses the character in T-pose,
@@ -99,6 +100,7 @@ public sealed partial class StudioMotion
         exportingAll = false;
         allStartingVmd = false;
         allFolderName = null;
+        allPreview = null;
         pauseConstraints = false;
         if (allButtonText != null) allButtonText.text = AllButtonLabel;
     }
@@ -113,6 +115,9 @@ public sealed partial class StudioMotion
     {
         exportingAll = true;
         reportedMissingIcon = false;
+        // At the end of the frame: before, the arms are not in their place yet and the fringe of the hair is not drawn.
+        yield return new WaitForEndOfFrame();
+        allPreview = Preview(true);
         float started = Time.realtimeSinceStartup;
         var warnings = new List<string>();
         var characters = new List<AllCharacter>();
@@ -120,6 +125,7 @@ public sealed partial class StudioMotion
         string take = null;
         bool scenario = false;
         bool hasTimeline = false;
+        float seconds = 0f;
         Exception failure = null;
         try
         {
@@ -135,7 +141,7 @@ public sealed partial class StudioMotion
                 if (chara == null || chara.charInfo == null) continue;
                 characters.Add(new AllCharacter { info = chara, name = chara.charInfo.chaFile.parameter.fullname });
             }
-            try { hasTimeline = GetTimelineDuration() > 0f; }
+            try { seconds = GetTimelineDuration(); hasTimeline = seconds > 0f; }
             catch (Exception) { hasTimeline = false; }
         }
         catch (Exception error)
@@ -150,24 +156,30 @@ public sealed partial class StudioMotion
             yield break;
         }
 
-        bool doPhysics = allPhysics.Value && hasTimeline && characters.Count > 0;
-        bool doModels = allCharacters.Value && characters.Count > 0;
-        int steps = 2 + (doPhysics ? 1 : 0) + (doModels ? 1 : 0);
+        // With a request, what it says; with the button, everything that the settings say.
+        bool doScenery = Wanted("scenery"), doTake = Wanted("motion");
+        bool doPhysics = (allParts == null ? allPhysics.Value : allParts.Contains("physics")) && doTake && hasTimeline && characters.Count > 0;
+        bool doModels = (allParts == null ? allCharacters.Value : allParts.Contains("characters")) && characters.Count > 0;
+        string details = SceneDetails(seconds);
+        int steps = (doScenery ? 1 : 0) + (doTake ? 1 : 0) + (doPhysics ? 1 : 0) + (doModels ? 1 : 0);
         int step = 0;
 
         // 1. Scenario. With a Timeline, the take and the physics are recorded in the frames it plays (see OnePass).
         OnePass pass = null;
-        if (allOnePass.Value && hasTimeline && characters.Count > 0)
+        if (allOnePass.Value && doTake && hasTimeline && characters.Count > 0)
         {
-            steps -= doPhysics ? 2 : 1;
+            steps -= (doPhysics ? 2 : 1) - (doScenery ? 0 : 1);
             int first = step + 1, all = steps;
             pass = new OnePass { characters = characters, folder = folder, physics = doPhysics,
                 report = message => AllStatus(first, all, message) };
         }
-        AllStatus(++step, steps, pass != null ? "scenery, take and physics in one pass…" : "scenery…");
-        onePass = pass;
-        yield return StartCoroutine(ExportScene());
-        onePass = null;
+        if (doScenery || pass != null) AllStatus(++step, steps, pass == null ? "scenery…" : doScenery ? "scenery, take and physics in one pass…" : "take and physics in one pass…");
+        if (doScenery)
+        {
+            onePass = pass;
+            yield return StartCoroutine(ExportScene());
+            onePass = null;
+        }
         if (pass != null)
         {
             // no animation in the scenery: nothing has played the Timeline yet
@@ -188,8 +200,8 @@ public sealed partial class StudioMotion
                 }
             }
         }
-        scenario = File.Exists(Path.Combine(Path.Combine(folder, "escenario"), "escena.json"));
-        if (!scenario) warnings.Add("the scenery was not exported (see the BepInEx log)");
+        scenario = doScenery && File.Exists(Path.Combine(Path.Combine(folder, "escenario"), "escena.json"));
+        if (doScenery && !scenario) warnings.Add("the scenery was not exported (see the BepInEx log)");
 
         // 2. KKBridge's take: every character's body + face and the camera.
         if (pass != null)
@@ -200,10 +212,11 @@ public sealed partial class StudioMotion
             {
                 int id;
                 if (pass.ids.TryGetValue(c.info, out id)) c.takeId = id;
-                if (doPhysics && c.physics == null) warnings.Add("no physics of " + c.name.Trim());
+                if (doPhysics && c.physics == null) warnings.Add(c.name.Trim() + (Hidden(c) ? " is hidden in the scene: without physics" : ": no physics"));
             }
             doPhysics = false;
         }
+        else if (!doTake) { }
         else if (characters.Count == 0)
             warnings.Add("the scene has no characters: no take");
         else
@@ -247,7 +260,7 @@ public sealed partial class StudioMotion
         }
 
         // 2b. Each character's materials as Studio draws them (Blender's Original mode uses Studio's shaders).
-        for (int i = 0; i < characters.Count; i++)
+        for (int i = 0; i < characters.Count && Wanted("characters"); i++)
         {
             AllCharacter c = characters[i];
             AllStatus(step, steps, "materials of " + c.name.Trim() + " (" + (i + 1) + "/" + characters.Count + ")…");
@@ -270,6 +283,7 @@ public sealed partial class StudioMotion
             for (int i = 0; i < characters.Count; i++)
             {
                 AllCharacter c = characters[i];
+                if (Hidden(c)) { warnings.Add(c.name.Trim() + " is hidden in the scene: without physics"); continue; }
                 AllStatus(step + 1, steps, "physics of " + c.name.Trim() + " (" + (i + 1) + "/" + characters.Count + ")…");
                 string target = Path.Combine(folder, PhysicsFile(i, c));
                 yield return StartCoroutine(Capture(true, c.info.charInfo, target, AllPhysicsRate));
@@ -280,7 +294,7 @@ public sealed partial class StudioMotion
             }
             step++;
         }
-        else if (allPhysics.Value && characters.Count > 0 && !hasTimeline)
+        else if (allPhysics.Value && Wanted("physics") && characters.Count > 0 && !hasTimeline)
             warnings.Add("no Timeline: there are no physics to record");
 
         // 4. KKBP model of each character (T-pose, current outfit), through KKBP Studio Export.
@@ -315,6 +329,12 @@ public sealed partial class StudioMotion
                     while ((bool)busy.GetValue(panel)) yield return null;
                     lastFolder.SetValue(panel, null);
                     IEnumerator run = null;
+                    bool hidden = Hidden(c);        // with its meshes off, the model would come out without the body: Timeline may show it later
+                    if (hidden)
+                    {
+                        c.info.charInfo.visibleAll = true;
+                        for (int frame = 0; frame < 3; frame++) yield return null;
+                    }
                     pauseConstraints = true;
                     try
                     {
@@ -326,6 +346,7 @@ public sealed partial class StudioMotion
                     }
                     if (run != null) yield return ((MonoBehaviour)panel).StartCoroutine(run);
                     pauseConstraints = false;
+                    if (hidden) c.info.charInfo.visibleAll = false;
                     string done = lastFolder.GetValue(panel) as string;
                     if (c.kkbpError == null && !String.IsNullOrEmpty(done) && File.Exists(Path.Combine(done, "STUDIO_EXPORT.txt")))
                         c.kkbpFolder = done.Replace('\\', '/').TrimEnd('/');
@@ -341,7 +362,9 @@ public sealed partial class StudioMotion
 
         try
         {
-            WriteAllManifest(folder, characters, scenario, take, warnings);
+            WriteAllManifest(folder, characters, scenario, take, warnings, details);
+            if (!doTake) SavePreview(folder, allPreview);       // the take has its own
+            allFolder = folder;
         }
         catch (Exception error)
         {
@@ -349,6 +372,7 @@ public sealed partial class StudioMotion
             Logger.LogError(error);
         }
         string summary = "EXPORT ALL finished in " + (Time.realtimeSinceStartup - started).ToString("0") + " s: " + folder;
+        if (allWarnings != null) allWarnings.AddRange(warnings);
         if (warnings.Count > 0) summary += " · Warnings: " + String.Join("; ", warnings.ToArray());
         EndExportAll();
         SetStatus(summary);
@@ -428,7 +452,7 @@ public sealed partial class StudioMotion
         return sb.Append('"').ToString();
     }
 
-    private void WriteAllManifest(string folder, List<AllCharacter> characters, bool scenario, string take, List<string> warnings)
+    private void WriteAllManifest(string folder, List<AllCharacter> characters, bool scenario, string take, List<string> warnings, string details)
     {
         var json = new StringBuilder();
         json.Append("{\n\"formato\": \"KKBridgeTodo\",\n\"version\": 1,\n");
@@ -436,6 +460,7 @@ public sealed partial class StudioMotion
         json.Append("\"creado\": ").Append(JsonString(DateTime.Now.ToString("s", CultureInfo.InvariantCulture))).Append(",\n");
         json.Append("\"escenario\": ").Append(scenario ? "\"escenario\"" : "null").Append(",\n");
         json.Append("\"toma\": ").Append(JsonString(take)).Append(",\n");
+        json.Append(details);
         json.Append("\"fps_fisicas\": ").Append(AllPhysicsRate).Append(",\n");
         json.Append("\"personajes\": [");
         for (int i = 0; i < characters.Count; i++)

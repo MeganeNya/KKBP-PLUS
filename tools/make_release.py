@@ -20,15 +20,15 @@ ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 # id, name, what it is, and the boxes of the launcher that need it. The first box is its own: ticking that one installs
 # it again even if it is there; the others only bring it when it is missing or old.
-BLENDER = [("kkbp", "KKBP Plus", "kkbp", ["kkbp", "poses", "animations", "kkbridge", "characters", "outfits"]),
+BLENDER = [("kkbp", "KKBP Plus", "kkbp", ["kkbp", "poses", "animations", "kkbridge", "characters", "outfits", "scenes"]),
            ("player", "Click to Play", "charastudio_click_play.py", ["kkbp"]),
-           ("bridge", "KKBridge", "kkbridge_blender", ["kkbridge", "maps", "characters", "outfits"]),
+           ("bridge", "KKBridge", "kkbridge_blender", ["kkbridge", "maps", "characters", "outfits", "scenes"]),
            ("sliders", "KK Sliders", "kk_sliders", ["sliders", "outfits"]),
            ("print", "KK Print", "kk_print", ["print"])]
-STUDIO = [("export", "Studio Export", "KKBP.StudioExport", "export", ["kkbp", "poses", "animations", "kkbridge", "characters", "outfits"]),
-          ("motion", "Studio Motion", "KKBP.StudioMotion", "motion", ["kkbp", "kkbridge", "maps", "characters", "outfits"]),
-          ("library", "Studio Poses", "KKBP.StudioPoses", "poses", ["kkbp", "poses", "animations", "sliders", "maps", "characters", "outfits"]),
-          ("bridge_studio", "KKBridge for CharaStudio", "KKBridge/KKBridge", "bridge", ["kkbridge"]),
+STUDIO = [("export", "Studio Export", "KKBP.StudioExport", "export", ["kkbp", "poses", "animations", "kkbridge", "characters", "outfits", "scenes"]),
+          ("motion", "Studio Motion", "KKBP.StudioMotion", "motion", ["kkbp", "kkbridge", "maps", "characters", "outfits", "scenes"]),
+          ("library", "Studio Poses", "KKBP.StudioPoses", "poses", ["kkbp", "poses", "animations", "sliders", "maps", "characters", "outfits", "scenes"]),
+          ("bridge_studio", "KKBridge for CharaStudio", "KKBridge/KKBridge", "bridge", ["kkbridge", "scenes"]),
           ("replace", "Partial Replace", "KKBP.PartialReplace", "partial-replace", ["studio"])]
 
 # Mono's libraries for Japanese text, which the game does not bring and KKBridge needs. They come from KKBridge's repository.

@@ -608,6 +608,8 @@ def arrived(imported):
             bpy.app.timers.register(lambda here=(collection.name_full, item.name, source): dress.dropped(*here), first_interval=0.05)
         elif isinstance(collection, bpy.types.Collection) and collection.get(drop.CHARA):
             bpy.app.timers.register(lambda name=collection.name_full: drop.card_from_library(name), first_interval=0.05)
+        elif isinstance(collection, bpy.types.Collection) and collection.get(drop.SCENE):
+            bpy.app.timers.register(lambda name=collection.name_full: drop.scene_from_library(name), first_interval=0.05)
         elif isinstance(collection, bpy.types.Collection) and collection.get(ASSET):
             bpy.app.timers.register(lambda here=(collection.name_full, item.name, source): settle(*here), first_interval=0.05)
         elif isinstance(collection, bpy.types.Collection) and is_map(collection, source):
@@ -647,7 +649,7 @@ def bring(context, file, name):
     with bpy.data.libraries.load(str(file), link=True, pack=True) as (_source, into):
         into.collections = [name]
     collection = into.collections[0]
-    if collection.get(dress.CLOTHES) or collection.get(drop.CHARA):
+    if collection.get(dress.CLOTHES) or collection.get(drop.CHARA) or collection.get(drop.SCENE):
         return                                  # only the place of a file, or clothes for the selected character
     empty = bpy.data.objects.new(name, None)
     empty.instance_type, empty.instance_collection = 'COLLECTION', collection

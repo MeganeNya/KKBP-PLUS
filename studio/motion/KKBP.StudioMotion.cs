@@ -8,7 +8,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using UnityEngine;
 
-[BepInPlugin("codex.kkbp.studiomotion", "KKBP Studio Motion", "1.16.1")]
+[BepInPlugin("codex.kkbp.studiomotion", "KKBP Studio Motion", "1.17.0")]
 [BepInProcess("CharaStudio")]
 [BepInDependency("com.rintrint.kkbridge", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed partial class StudioMotion : BaseUnityPlugin

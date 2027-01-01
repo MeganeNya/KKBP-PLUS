@@ -27,6 +27,8 @@ public sealed partial class StudioMotion
         public string card;
         public int[] outfits;
         public string[] coordinates;
+        public string scene, name, clothes;       // a whole scene instead of a card: Scenes.cs
+        public string[] parts;
     }
 
     private const float CardLook = 0.5f;      // seconds between looks for a request
@@ -43,6 +45,7 @@ public sealed partial class StudioMotion
 
     private void WatchCards()
     {
+        WatchScene();
         if (exportingCard || Time.unscaledTime < nextCardLook) return;
         nextCardLook = Time.unscaledTime + CardLook;
         // The scene of CharaStudio is there a minute before its lists: until then no card can be loaded.
@@ -62,14 +65,15 @@ public sealed partial class StudioMotion
             Logger.LogWarning("Card from Blender: " + error.Message);
             return;
         }
-        if (request == null || String.IsNullOrEmpty(request.id) || String.IsNullOrEmpty(request.card)) return;
+        if (request == null || String.IsNullOrEmpty(request.id) || String.IsNullOrEmpty(request.card) && String.IsNullOrEmpty(request.scene)) return;
         if (writer != null || exportingScene || exportingAll || frameMode || capturingTimeline || IsVmdExporting())
         {
             CardAnswer(request.id, "error", "CharaStudio is busy with another export. Drop the card again when it ends.", null);
             return;
         }
         exportingCard = true;
-        StartCoroutine(ExportCard(request.id, Path.Combine(cardFolder, Path.GetFileName(request.card)), request.outfits ?? new int[0], request.coordinates ?? new string[0]));
+        if (!String.IsNullOrEmpty(request.scene)) StartCoroutine(ExportSceneFile(request));
+        else StartCoroutine(ExportCard(request.id, Path.Combine(cardFolder, Path.GetFileName(request.card)), request.outfits ?? new int[0], request.coordinates ?? new string[0]));
     }
 
     private void CardAnswer(string id, string state, string message, string folder)

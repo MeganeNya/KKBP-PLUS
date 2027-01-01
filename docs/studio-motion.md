@@ -12,6 +12,8 @@ A CharaStudio plugin that records what Studio plays and takes it to Blender. Its
 2. Press **KKBr** and then **EXPORT ALL**. It plays the animation once while it records.
 3. In Blender, **N > KKBridge**, choose the scene by its picture and press **Open all**. The rest is in the page of [KKBridge](../blender/kkbridge_blender/README.md).
 
+For many scenes at once, or without opening them yourself, use [**Scenes**](launcher.md#scenes) of the launcher.
+
 ## Which button
 
 | I want | Button | In Blender |

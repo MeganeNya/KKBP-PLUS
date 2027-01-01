@@ -150,6 +150,9 @@ public sealed partial class StudioMotion
 
     private OnePass onePass;   // EXPORT ALL's, while EXPORT SCENE runs inside it
 
+    // Hidden in the workspace of the scene: it has no meshes on, and its physics cannot be recorded.
+    private static bool Hidden(AllCharacter character) { return !character.info.charInfo.visibleAll; }
+
     private static string PhysicsFile(int index, AllCharacter character)
     {
         return "fisicas/" + (index + 1) + "_" + SafeFolderName(character.name) + ".kkmotion";
@@ -180,7 +183,7 @@ public sealed partial class StudioMotion
                 {
                     Directory.CreateDirectory(Path.Combine(pass.folder, "fisicas"));
                     for (int i = 0; i < pass.characters.Count; i++)
-                        files.Add(new MotionFile(pass.characters[i].info.charInfo,
+                        files.Add(Hidden(pass.characters[i]) ? null : new MotionFile(pass.characters[i].info.charInfo,
                             Path.Combine(pass.folder, PhysicsFile(i, pass.characters[i])), 30));
                 }
                 take = TimelineTake();
@@ -213,7 +216,7 @@ public sealed partial class StudioMotion
                     time = getPlaybackTime();
                     if (scenery != null && frame < sceneryFrames) scenery(frame);
                     if (frame == 0 || (time > last && time < duration))
-                        foreach (MotionFile file in files) file.WriteFrame();
+                        foreach (MotionFile file in files) if (file != null) file.WriteFrame();
                     more = take.MoveNext();
                     if (more)
                     {
@@ -249,6 +252,7 @@ public sealed partial class StudioMotion
             QualitySettings.vSyncCount = oldSync;
             for (int i = 0; i < files.Count; i++)
             {
+                if (files[i] == null) continue;
                 try
                 {
                     if (pass.error != null || more) { files[i].Discard(); continue; }

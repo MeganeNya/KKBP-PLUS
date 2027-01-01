@@ -100,7 +100,7 @@ public sealed partial class StudioMotion
                     if (IsExportFile(f.Name)) beforeTake[f.Name] = f.LastWriteTimeUtc.Ticks;
         }
         catch (Exception error) { Logger.LogWarning("The previous output could not be read: " + error.Message); }
-        takePreview = Preview(true);   // what is on screen now, before Timeline rewinds
+        takePreview = allPreview ?? Preview(true);   // what is on screen now, before Timeline rewinds
         exportStarted = DateTime.Now.AddSeconds(-2);
         exportRequestedAt = Time.realtimeSinceStartup;
         exportPending = true;

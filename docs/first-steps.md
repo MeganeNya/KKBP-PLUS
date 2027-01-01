@@ -55,7 +55,7 @@ Keep the game installed, even if it is closed: KKBridge reads the materials from
 
 ![The KKBridge panel in CharaStudio, with its buttons numbered](img/studio-motion-panel.jpg)
 
-1. In CharaStudio, open a scene, wait until the map is there and press **KKBr > EXPORT ALL**.
+1. In CharaStudio, open a scene, wait until the map is there and press **KKBr > EXPORT ALL**. Or let [the launcher](launcher.md#scenes) do it: tick **Scenes** and choose it by its picture.
 2. In Blender, start a new file, open the **KKBridge** tab, press **Choose a scene by its picture** and choose yours.
 3. Press **Open all**. The characters, the dance, the faces, the scenery, the lights and the camera come in one go.
 

@@ -75,11 +75,12 @@ for outfits, personality, now in ((4, 5, 5), (11, 42, 0)):
 
 with tempfile.TemporaryDirectory() as temp:
     game = Path(temp) / "game"
-    for folder in ("BepInEx/plugins", "UserData/chara/female/Mine", "UserData/chara/male", "UserData/coordinate"):
+    for folder in ("BepInEx/plugins", "UserData/chara/female/Mine", "UserData/chara/male", "UserData/coordinate", "UserData/studio/scene/Mine"):
         (game / folder).mkdir(parents=True)
     for file in ("CharaStudio.exe", "BepInEx/plugins/KKAPI.dll", "BepInEx/plugins/KKBP_Exporter.dll"):
         (game / file).touch()
     (game / "UserData/chara/female/Mine/Old name.png").write_bytes(png(GIRL))
+    (game / "UserData/studio/scene/Mine/Old scene.png").write_bytes(png(SCENE))
     server = ThreadingHTTPServer(("127.0.0.1", 0), launcher.Page)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
@@ -102,8 +103,16 @@ with tempfile.TemporaryDirectory() as temp:
     assert keep("Summer.png", sunshine(4)) == keep("Summer again.png", sunshine(4)) == "chara/female/KKBP Plus/Summer.png"      # converted, and only once
     assert opened((game / "UserData/chara/female/KKBP Plus/Summer.png").read_bytes())
     assert "could not be converted" in keep("Broken.png", sunshine(4, cut=90000))
-    assert "is not a chara card" in keep("scene.png", png(SCENE)) and "is not a chara card" in keep("photo.png", png())
-    assert sorted(f.name for f in game.rglob("*.png")) == ["Boy.png", "Chika 2.png", "Chika.png", "Coat.png", "Old name.png", "Summer.png", "a_b.png"] and not list(game.rglob("*.new"))
+    assert "is not a chara card" in keep("photo.png", png())
+    assert keep("scene.png", png(SCENE)) == "Mine/Old scene.png"                                # inside the scenes, as on_scenes gives it
+    assert keep("New scene.png", png(SCENE, 5)) == "KKBP Plus/New scene.png" and (game / "UserData/studio/scene/KKBP Plus/New scene.png").is_file()   # whatever the capitals of Studio
+    (game.parent / "library/Scenes").mkdir(parents=True)
+    kept = {"Old scene.blend": {"file": "Mine/Old scene.png", "size": len(png(SCENE))}}
+    (game.parent / "library/Scenes/scenes.json").write_text(json.dumps(kept))
+    (game.parent / "library/Scenes/Old scene.blend").touch()
+    scenes = post("scenes", json.dumps({"path": str(game), "library": str(game.parent / "library")}).encode())
+    assert {(s["path"], s["folder"], s["there"]) for s in scenes} == {("Mine/Old scene.png", "Mine", True), ("KKBP Plus/New scene.png", "KKBP Plus", False)}, scenes
+    assert sorted(f.name for f in game.rglob("*.png")) == ["Boy.png", "Chika 2.png", "Chika.png", "Coat.png", "New scene.png", "Old name.png", "Old scene.png", "Summer.png", "a_b.png"] and not list(game.rglob("*.new"))
     try:
         post("keep?" + urllib.parse.urlencode({"game": str(game), "name": "x.png"}), png(GIRL), "another")
         raise SystemExit("another page could use it")

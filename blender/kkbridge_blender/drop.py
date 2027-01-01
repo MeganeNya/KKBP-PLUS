@@ -35,6 +35,9 @@ KEPT = 'kkbridge_kept'                      # on the rig: text of this file with
 TEMPORARY = 'kkbridge_temporary'            # on the rig: folder of its export, while it is temporary
 IMPORT_DIR = 'kkbp_import_dir'
 CHARA, CHARA_INSIDE = 'kkbridge_chara', 'kkbridge_chara_inside'     # on a card of the library: its file, and it from UserData/chara
+SCENE, SCENE_INSIDE = 'kkbridge_scene', 'kkbridge_scene_inside'     # on a scene of the library: todo.json of its export, and it from OUT
+OUT = 'BepInEx/plugins/KKBridge/out'
+PARTS = {'characters': 'characters', 'scenery': 'scenery', 'motion': 'motion', 'physics': 'physics', 'camera': 'camera'}
 DEFAULT_SCENE = {'Camera', 'Cube', 'Light'}
 # seconds: for CharaStudio to answer, to finish, of an old temporary, and that the last message stays at the bottom
 ANSWER, LIMIT, LEFTOVER, SHOWN = 8.0, 600.0, 86400.0, 12.0
@@ -689,8 +692,10 @@ def draw_choices(layout, context, found):
         button = layout.operator(gallery.KKBRIDGE_OT_gallery.bl_idname, text=text, icon=icon)
         button.kind, button.folder, button.take = kind, str(found.folder), take
     export = found.export
-    if export and export.folder.name != gallery.FRAME and (export.has_all or export.names):
-        layout.operator(KKBRIDGE_OT_drop_scene.bl_idname, text='Everything: characters, scenery, motion and camera',
+    parts = open_scene.parts_of(found.folder) if export else None           # None: exported with the button, whole
+    if export and export.folder.name != gallery.FRAME and (export.has_all or export.names) and (parts is None or {'characters', 'scenery'} & parts):
+        what = [word for part, word in PARTS.items() if parts is None or part in parts]
+        layout.operator(KKBRIDGE_OT_drop_scene.bl_idname, text='Everything: ' + ' and '.join((', '.join(what[:-1]), what[-1]) if what[1:] else what),
                         icon='PACKAGE').folder = str(found.folder)
         layout.separator()
     for name, folder in found.models[:12]:
@@ -743,6 +748,19 @@ def card_from_library(full_name):
         return
     Work.add(name=name, card=path, root=root)
     ask_look(name)
+
+
+def scene_from_library(full_name):
+    """A whole scene of the library (launcher_library.py): what CharaStudio exported of it is in the game, and it asks what to bring."""
+    found = out_of_library(full_name, SCENE, SCENE_INSIDE, f'../{OUT}')
+    if found is None:
+        return
+    path, name, _point = found
+    if not path.is_file():
+        popup(name, f'What CharaStudio exported of this scene is not there any more: {path.parent}. Make it again with the launcher, in Scenes.')
+        return
+    scene = of_export(path.parent)
+    show(lambda menu, context: draw_choices(menu.layout, context, scene), name, 'IMAGE_DATA')
 
 
 class KKBRIDGE_OT_drop(bpy.types.Operator):

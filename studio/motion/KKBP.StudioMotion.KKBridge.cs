@@ -158,7 +158,7 @@ public sealed partial class StudioMotion
     private static bool BeforeStartVmd(Component __instance, ref IEnumerator __result)
     {
         if (plugin == null) return true;
-        if (plugin.writer == null && (!plugin.exportingScene || plugin.allStartingVmd) && !plugin.exportingCard && (!plugin.exportingAll || plugin.allStartingVmd)
+        if (plugin.writer == null && (!plugin.exportingScene || plugin.allStartingVmd) && (!plugin.exportingCard || plugin.allStartingVmd) && (!plugin.exportingAll || plugin.allStartingVmd)
             && (!frameMode || !plugin.IsVmdExporting()))
         {
             // KKBridge's own button while EXPORT FRAME is not running: a normal export.
