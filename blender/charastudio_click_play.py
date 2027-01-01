@@ -1,7 +1,7 @@
 bl_info = {
     "name": "CharaStudio Click to Play",
     "author": "MeganeNya",
-    "version": (1, 1, 0),
+    "version": (1, 1, 1),
     "blender": (5, 0, 0),
     "category": "Animation",
 }
@@ -67,14 +67,17 @@ def play_asset(context, asset):
     bag = action.layers[0].strips[0].channelbag(slot)
     if not bag:
         raise ValueError("The Action has no animation channels.")
-    channels = [curve.data_path[:-len(".rotation_quaternion")] for curve in bag.fcurves
-                if curve.data_path.endswith(".rotation_quaternion")]
+    channels = {curve.data_path[:-len(".rotation_quaternion")] for curve in bag.fcurves
+                if curve.data_path.endswith(".rotation_quaternion")}
     bones = []
-    for path in set(channels):
+    for path in channels:
         try:
             bones.append(rig.path_resolve(path))
-        except ValueError as error:
-            raise ValueError("Select a rig compatible with KKBP Rigify.") from error
+        except ValueError:
+            continue
+    # A rig without some secondary bones (breasts, skirt...) plays the rest of the clip.
+    if len(bones) * 3 < len(channels) * 2:
+        raise ValueError("Select a rig compatible with KKBP Rigify.")
 
     animation = rig.animation_data_create()
     previous = animation.action

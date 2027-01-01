@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import sys
+import textwrap
 import time
 import uuid
 import zlib
@@ -198,7 +199,7 @@ def forget(folder):
 
 class Temporary:
     """The exports made for this Blender. They are also in a list on disk, for the ones that a crash leaves behind."""
-    now = {}                        # name of the export -> {'folder', 'card' (its md5), 'name'}
+    now = {}                        # name of the export -> {'folder', 'card' (export_cards.key_of), 'name'}
 
     @staticmethod
     def list_file(root):
@@ -418,14 +419,15 @@ def begin(item):
         return import_stage(item)
     item['md5'] = hashlib.md5(item['card'].read_bytes()).hexdigest()
     root, batch = item['root'], item.get('batch')
-    saved = gallery.read_json(root / EXPORTS / CARDS).get(export_cards.key_of(item) if batch else item['md5'])
+    item['key'] = export_cards.key_of(item)             # the same card with other outfits is another export
+    saved = gallery.read_json(root / EXPORTS / CARDS).get(item['key'])
     if saved and (root / EXPORTS / saved / MODEL).is_file():
         item['folder'] = root / EXPORTS / saved
         if batch:
             batch.end(item, note='it was already exported')
             return None
         return import_stage(item)
-    again = None if batch else Temporary.with_card(item['md5'])
+    again = None if batch else Temporary.with_card(item['key'])
     if again:                       # dropped before in this session: what is left of it is used again
         item['folder'], item['card_only'] = again, True
         return import_stage(item)
@@ -456,7 +458,7 @@ def stage_turn(item):
     item.setdefault('asked', []).append(item['id'])
     (talk / 'card.png').write_bytes(card)
     request = {'id': item['id'], 'card': 'card.png'}
-    if batch:
+    if item.get('outfits'):
         request['outfits'], request['coordinates'] = [slot for slot, _file, _name in item['outfits']], []
         for slot, file, _name in item['outfits']:
             request['coordinates'].append(f'clothes_{slot}.png' if file else '')
@@ -533,13 +535,15 @@ def stage_studio(item):
         return None
     if folder:
         item['folder'], item['own'], item['card_only'] = folder, True, True
-        Temporary.add(folder, item['md5'], item['name'])
+        Temporary.add(folder, item['key'], item['name'])
     if answer.get('state') != 'done':
         raise RuntimeError(answer.get('message') or 'CharaStudio could not export it.')
     if item.get('cancelled'):
         Temporary.drop(folder)
         Work.say(f'{item["name"]}: cancelled.')
         return None
+    if item.get('outfits'):
+        export_cards.write_names(item)
     return import_stage(item)
 
 
@@ -609,6 +613,12 @@ def stage_kkbp(item):
     if item.get('card_only'):
         rig[TEMPORARY] = item['folder'].name
         keep_data(rig, item['folder'])
+    if 'shown' in item:             # with several outfits KKBP leaves them all on, one over the other
+        bpy.context.view_layer.objects.active = rig
+        try:
+            bpy.ops.kkbp.show_outfit(number=f'{item["shown"]:02d}')
+        except (AttributeError, RuntimeError) as error:
+            print(f'KKBridge: {error}')
     bpy.ops.ed.undo_push(message=f'Drop {item["name"]}')
     Work.say(f'{item["name"]} is here, in {int(time.monotonic() - item["began"])} s.')
     return None
@@ -672,6 +682,102 @@ def ask_look(name):
     """While the character is on its way: nobody waits for the answer, and without it the look is the one of the panel."""
     if looks():
         bpy.app.timers.register(lambda: show(draw_looks, f'{name} is coming. How should it look?', 'SHADING_RENDERED'), first_interval=0.1)
+
+
+class Ask:
+    """The cards that wait for the answer of their window: CharaStudio has to know the outfits before it starts."""
+    cards = []                      # (dict for Work.add, export_cards.read_card of it)
+    look = ''                       # the one of the panel before asking
+
+
+def bring_cards(cards, others=()):
+    """Characters of cards (dicts for Work.add). If there are outfits to choose it asks for them and for the look in one
+    window; if not they start at once. others: names of what is already on its way."""
+    choose = []
+    for item in cards:
+        try:
+            card = export_cards.read_card(item['card'])
+        except (ValueError, OSError):
+            card = {'outfits': []}  # CharaStudio will say what is wrong with it
+        if len(export_cards.different(card)) > 1 and not bpy.app.background:
+            choose.append((item, card))
+        else:
+            Work.add(**item)
+    if choose:
+        Ask.cards = choose
+
+        def ask():
+            with bpy.context.temp_override(window=bpy.context.window or bpy.context.window_manager.windows[0]):
+                bpy.ops.kkbridge.drop_outfits('INVOKE_DEFAULT')
+        bpy.app.timers.register(ask, first_interval=0.1)        # not while Blender is still handling the drop
+        return
+    names = [*others, *(item['name'] for item in cards)]
+    if names:
+        ask_look(names[0] if len(names) == 1 else f'{len(names)} characters')
+
+
+class KKBRIDGE_OT_drop_outfits(bpy.types.Operator):
+    bl_idname = 'kkbridge.drop_outfits'
+    bl_label = 'Bring from Koikatsu'
+    bl_description = 'Asks for the look and the outfits of the characters that were dropped'
+    bl_options = {'INTERNAL'}
+
+    which: bpy.props.EnumProperty(name='Outfits', options={'SKIP_SAVE'}, items=(
+        ('CARD', 'The one on each card', 'Each character with the outfit that its card wears'),
+        ('ALL', 'All', 'Every outfit of the card, in the same character. The repeated ones come once'),
+        ('CHOOSE', 'Choose', 'The outfits that you tick, in the same character')))
+    ticks: bpy.props.BoolVectorProperty(name='Outfit', size=32, options={'SKIP_SAVE'}, description='Bring this outfit')
+
+    def invoke(self, context, _event):
+        if not Ask.cards:
+            return {'CANCELLED'}
+        self.which = 'CARD' if Ask.cards[1:] else 'CHOOSE'
+        if not Ask.cards[1:]:
+            card = Ask.cards[0][1]
+            for slot in export_cards.different(card)[:32]:
+                self.ticks[slot] = card['outfits'][slot] == card['outfits'][card['worn']]
+        Ask.look = context.scene.kkbp.cycles_style if looks() else ''
+        title = Ask.cards[0][0]['name'] if not Ask.cards[1:] else f'{len(Ask.cards)} characters'
+        return context.window_manager.invoke_props_dialog(self, width=380, title=title, confirm_text='Bring')
+
+    def draw(self, context):
+        layout = self.layout
+        if looks():
+            layout.label(text='How should it look?', icon='SHADING_RENDERED')
+            column = layout.column(align=True)
+            column.prop(context.scene.kkbp, 'cycles_style', expand=True)
+            about = next(about for key, _name, about in looks() if key == context.scene.kkbp.cycles_style)
+            for line in textwrap.wrap(about, 62):
+                column.label(text=line)
+            layout.separator()
+        layout.label(text='Which outfits?', icon='MATCLOTH')
+        row = layout.row(align=True)
+        for key in ('CARD', 'ALL', 'CHOOSE') if Ask.cards[1:] else ('CHOOSE', 'ALL'):
+            row.prop_enum(self, 'which', key)
+        if self.which == 'CHOOSE':
+            slots = sorted({slot for _item, card in Ask.cards for slot in export_cards.different(card)})
+            grid = layout.grid_flow(row_major=True, columns=2, even_columns=True, align=True)
+            for slot in slots[:32]:
+                grid.prop(self, 'ticks', index=slot, text=export_cards.slot_name(slot))
+        layout.label(text='More outfits take longer. Change them later in the KKBP panel', icon='INFO')
+
+    def execute(self, _context):
+        cards, Ask.cards = Ask.cards, []
+        for item, card in cards:
+            worn = [slot for slot in export_cards.different(card) if card['outfits'][slot] == card['outfits'][card['worn']]]
+            slots = range(len(card['outfits'])) if self.which == 'ALL' else [slot for slot, on in enumerate(self.ticks) if on]
+            chosen = [] if self.which == 'CARD' else export_cards.plan(card, 'CHOOSE', slots, [])[0]
+            if chosen and [slot for slot, _file, _name in chosen] != worn:      # only the one it wears: the same as always
+                slots = [slot for slot, _file, _name in chosen]
+                item.update(outfits=chosen, several=True, shown=worn[0] if worn[0] in slots else slots[0])
+            Work.add(**item)
+        return {'FINISHED'}
+
+    def cancel(self, context):
+        if Ask.look:
+            context.scene.kkbp.cycles_style = Ask.look
+        Work.say(', '.join(item['name'] for item, _card in Ask.cards) + ': cancelled.')
+        Ask.cards = []
 
 
 def draw_looks(menu, context):
@@ -746,8 +852,7 @@ def card_from_library(full_name):
     if root is None or not path.is_file():
         popup(name, f'Its card is not there any more: {path}')
         return
-    Work.add(name=name, card=path, root=root)
-    ask_look(name)
+    bring_cards([{'name': name, 'card': path, 'root': root}])
 
 
 def scene_from_library(full_name):
@@ -775,7 +880,7 @@ class KKBRIDGE_OT_drop(bpy.types.Operator):
 
     def execute(self, context):
         paths = [Path(self.directory) / file.name for file in self.files if file.name] or [Path(self.filepath)]
-        menus, coming = [], []
+        menus, cards, coming = [], [], []
         for path in paths:
             try:
                 path = Path(bpy.path.abspath(str(path)))
@@ -797,19 +902,20 @@ class KKBRIDGE_OT_drop(bpy.types.Operator):
             if found.clothes:
                 export_cards.dress.start(context, found.clothes, export_cards.dress.target(context), found.title, self.report)
             elif found.card:
-                Work.add(name=found.title, card=found.card, root=root)
-                coming.append(found.title)
+                cards.append({'name': found.title, 'card': found.card, 'root': root})
             elif found.folder is None:
                 Work.add(name=found.title, folder=found.models[0][1], root=root)
                 coming.append(found.title)
             else:
                 menus.append(found)
-        if menus:                   # Blender shows one menu at a time: with several scenes, the first
+        if menus:
+            for item in cards:      # Blender shows one menu at a time: with several scenes, the first
+                Work.add(**item)
             found = menus[0]        # and not while it is still handling the drop: it would close at once
             bpy.app.timers.register(lambda: show(lambda menu, ctx: draw_choices(menu.layout, ctx, found), found.title,
                                                  'IMAGE_DATA'), first_interval=0.1)
-        elif coming:
-            ask_look(coming[0] if len(coming) == 1 else f'{len(coming)} characters')
+        else:
+            bring_cards(cards, coming)
         return {'FINISHED'}
 
 
@@ -1077,7 +1183,7 @@ class KKBRIDGE_PT_drop(bpy.types.Panel):
             row.operator(KKBRIDGE_OT_discard.bl_idname, icon='TRASH').rig = rig.name
 
 
-CLASSES = (KKBRIDGE_OT_drop, KKBRIDGE_OT_drop_look, KKBRIDGE_OT_drop_scene, KKBRIDGE_OT_bring, KKBRIDGE_OT_drop_cancel, KKBRIDGE_OT_keep, KKBRIDGE_OT_discard,
+CLASSES = (KKBRIDGE_OT_drop, KKBRIDGE_OT_drop_outfits, KKBRIDGE_OT_drop_look, KKBRIDGE_OT_drop_scene, KKBRIDGE_OT_bring, KKBRIDGE_OT_drop_cancel, KKBRIDGE_OT_keep, KKBRIDGE_OT_discard,
            KKBRIDGE_OT_pictures, KKBRIDGE_FH_picture, KKBRIDGE_PT_drop)
 HANDLERS = ((bpy.app.handlers.load_post, opened), (bpy.app.handlers.exit_pre, closing))
 

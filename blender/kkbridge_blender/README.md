@@ -126,12 +126,26 @@ It works because the pictures of Koikatsu are more than a picture: the data of t
 
 | You drop | Where it is | What comes | CharaStudio |
 |---|---|---|---|
-| A **character** | `UserData/chara` | The character. While it comes, Blender asks which look you want | Open |
+| A **character** | `UserData/chara` | The character. Blender asks which look you want, and [which outfits](#which-outfits) if its card has several | Open |
 | An **outfit** | `UserData/coordinate` | The clothes, on the character that is **selected**. [More](#clothes-on-any-character) | Open |
 | A **scene** | `UserData/Studio/scene` | A menu: everything, one character, only the scenery or only the motion | It has to be exported once. Then closed |
 | A picture **without** that data: a photo, a render, a screenshot | Anywhere | Nothing of Koikatsu. Blender adds it as an image, as it always does. [It was a card, and only a picture came](#if-only-a-picture-comes) | |
 
 You do not have to look for the folders: **N > KKBridge > Open the pictures to drag** opens the one you choose.
+
+### Which outfits?
+
+A chara card can have up to seven outfits. When it has different ones, a window asks for the look and the outfits together:
+
+![The window that opens after dropping the card of Haruno Chika: a list of looks, and below it a tick for each outfit: School uniform, Going home, Gym clothes, Swimsuit, Casual and Pajamas](../../docs/img/kkbridge-drop-outfits.png)
+
+1. Choose the look.
+2. Tick the outfits that you want, or press **All**. The one that the character wears on the card is already ticked.
+3. Press **Bring**. CharaStudio starts then.
+
+The character comes with one outfit on. To change it: **N > KKBP > Outfit**. More outfits take longer to come.
+
+If all the outfits of the card are the same there is nothing to choose, and it only asks for the look.
 
 ### With a character
 

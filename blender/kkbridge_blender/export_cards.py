@@ -129,6 +129,11 @@ def slot_name(slot):
     return SLOTS[slot] if slot < len(SLOTS) else f'Outfit {slot + 1}'
 
 
+def different(card):
+    """The slots of a card, without the repeated outfits."""
+    return [slot for slot, outfit in enumerate(card['outfits']) if outfit not in card['outfits'][:slot]]
+
+
 def plan(card, mode, ticks, files):
     """[(slot, file or None, name)] to export of a card, and the names of the repeated ones that were left out."""
     if mode == 'CARD':
@@ -192,10 +197,15 @@ def key_of(item):
     return f'{item["md5"]}:{outfits}'
 
 
+def write_names(item):
+    """The names of its outfits, for the menu of KKBP that changes them."""
+    gallery.write_json(item['folder'] / OUTFITS, {f'{slot:02d}': name for slot, _file, name in item['outfits']})
+
+
 def finish(item):
     """CharaStudio made it: it stays, with the names of its outfits."""
     folder = item['folder']
-    gallery.write_json(folder / OUTFITS, {f'{slot:02d}': name for slot, _file, name in item['outfits']})
+    write_names(item)
     if item['batch'].listed:
         index = gallery.read_json(folder.parent / drop.CARDS)
         index[key_of(item)] = folder.name

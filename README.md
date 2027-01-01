@@ -53,7 +53,7 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 </table>
 
 - **Choose by picture**: every scene, scenery and take that you exported, with its picture.
-- **[Drag and drop](blender/kkbridge_blender/README.md#drag-and-drop)**: characters, outfits and scenes. Blender reads what is inside the picture, and asks which look you want.
+- **[Drag and drop](blender/kkbridge_blender/README.md#drag-and-drop)**: characters, outfits and scenes. Blender reads what is inside the picture, and asks which look and which outfits you want.
 - **[Clothes on any character](docs/clothes-and-looks.md)**: drag an outfit of Koikatsu onto a character, of another game too, and it wears it, with the look you choose. Step by step.
 - **[Characters of other games](blender/kkbridge_blender/README.md#characters-of-other-games)**: they follow the take too, face included, with the bones found on their own.
 
