@@ -30,7 +30,7 @@ You can also drag the outfit:
 ![In Blender: an outfit card is dragged from its folder to the 3D view, and the mannequin wears it](img/clothes-drop.webp)
 
 - **The card, from its folder**: it goes on the character that is selected.
-- **From the asset library** that the [launcher](launcher.md#characters-and-outfits) makes: let it go on the character that has to wear it, or select the character and double-click the outfit. If the launcher saved it in 3D, it takes seconds and CharaStudio can be closed.
+- **From the asset library** that the [launcher](launcher.md#outfits) makes: let it go on the character that has to wear it, or select the character and double-click the outfit. If the launcher saved it in 3D, it takes seconds and CharaStudio can be closed.
 
 The outfits that the character had are not lost. Each one is a collection in the list of objects, at the top right, with its name: `Outfit 00 · School uniform`, `Outfit 01 · Idol`. **Change outfit** goes from one to another.
 

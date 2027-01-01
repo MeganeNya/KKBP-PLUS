@@ -31,6 +31,9 @@ plugins.mkdir(parents=True)
 (game / "CharaStudio.exe").touch()
 parts = {p["id"]: p for p in source.catalog()["parts"]}
 boxes = sorted({p["for"][0] for p in parts.values()})
+for box in ("characters", "outfits"):        # ticked alone in an empty Blender, they bring what makes them
+    brings = {i for i, p in parts.items() if box in p["for"]}
+    assert {"kkbp", "bridge", "export", "motion", "library"} <= brings, (box, brings)
 
 
 def newer(folder):

@@ -8,7 +8,8 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 |---|---|
 | Whole scenes | [KKBridge](blender/kkbridge_blender/README.md) · [One export, many uses](blender/kkbridge_blender/README.md#one-export-many-uses) · [Looks for Cycles](blender/kkbridge_blender/README.md#six-looks-for-cycles) · [The Realistic look](docs/realistic-look.md) · [Make your own look](docs/manual-look.md) |
 | Characters | [Import](docs/characters.md) · [Clothes and looks](docs/clothes-and-looks.md) · [Faces](docs/faces.md) · [Live physics](docs/physics.md) · [Sliders](docs/sliders.md) · [KK Print](docs/kk-print.md) |
-| Library | [Poses and animations](docs/poses-and-animations.md) · [Maps](docs/maps.md) |
+| Library | [Your characters](docs/characters.md#choose-them-in-the-launcher) · [Your outfits](docs/launcher.md#outfits) · [Poses](docs/poses-and-animations.md#poses-the-character-stays-still) · [Animations](docs/poses-and-animations.md#animations-the-character-moves) · [Maps](docs/maps.md) |
+| Launcher | [The boxes](docs/launcher.md) · [Drop your cards on it](docs/launcher.md#drop-your-cards-on-the-window) · [Cards of Koikatsu Sunshine](docs/launcher.md#cards-of-koikatsu-sunshine) · [With CharaStudio and Blender open](docs/launcher.md#charastudio-and-blender-open) · [If something goes wrong](docs/launcher.md#if-something-goes-wrong-the-log) |
 | In CharaStudio | [Studio Export](docs/studio-export.md) · [Studio Motion](docs/studio-motion.md) · [Partial Replace](docs/partial-replace.md) |
 
 ## KKBridge
@@ -94,11 +95,15 @@ It is built on the original [KKBridge, by **rintrint**](https://github.com/rintr
 
 ## Install
 
-<a href="docs/launcher.md"><img src="docs/img/launcher.jpg" width="320" alt="The boxes of the launcher"></a>
+<a href="docs/launcher.md"><img src="docs/img/launcher.jpg" width="720" alt="The boxes of the launcher"></a>
 
 With the **[launcher](docs/launcher.md)** you tick what you want and it goes to its place, in Blender and in the game, with a backup of what was there.
 
-Everything is in the [latest release](../../releases/latest). Close CharaStudio and Blender first. The original KKBP and this one cannot be on at the same time.
+- **A library from your own game**: [characters](docs/characters.md#choose-them-in-the-launcher), [outfits](docs/launcher.md#outfits), [poses and animations](docs/poses-and-animations.md) and [maps](docs/maps.md), chosen in the launcher and ready in Blender's Asset Browser.
+- **[Drop your cards on it](docs/launcher.md#drop-your-cards-on-the-window)**: chara cards, outfits or whole folders. It looks inside each file, and converts the chara cards of Koikatsu Sunshine.
+- **[Add more while you work](docs/launcher.md#charastudio-and-blender-open)**: once installed, the launcher uses the CharaStudio that you have open to make the library, and it appears in the Blender that you have open.
+
+Everything is in the [latest release](../../releases/latest). The first time, close CharaStudio and Blender before you install. The original KKBP and this one cannot be on at the same time.
 
 **Linux**
 

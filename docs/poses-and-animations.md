@@ -6,13 +6,33 @@ The poses and animations of **your own** CharaStudio as a library in Blender's A
 
 ## Make the library
 
-1. In the [launcher](launcher.md), tick **Poses**, **Animations** or both. **Loops** marks the animations that repeat, so that they go on without a jump.
-2. Choose the character for the pictures and the folders of poses you want.
-3. The launcher opens CharaStudio, or uses the one that you have open, and asks you which groups of animations you want. It records them and makes the library. CharaStudio stays open.
+In the [launcher](launcher.md), tick what you want:
 
-If you already have CharaStudio open, its scene has to be empty: the launcher waits until you save yours.
+![The boxes Poses, Animations and Loops of the launcher, ticked](img/launcher-boxes-poses.jpg)
 
-![The launcher: the character of the pictures with the folders of poses, and the groups of animations](img/launcher-poses.jpg)
+| Box | What comes to Blender |
+|---|---|
+| **Poses** | Still: the poses saved in your CharaStudio |
+| **Animations** | In motion: the animations of your game, with the ones of your mods |
+| **Loops** | Marks the animations that repeat, so that they go on without a jump |
+
+### Poses: the character stays still
+
+![The launcher: on the left the character for the pictures, on the right the folders of poses, all ticked](img/launcher-poses.jpg)
+
+1. On the left, choose the character that will be in the picture of each pose. Click a folder to go in.
+2. On the right, in **Pose folders**, tick the ones you want. They are the folders that you have in CharaStudio, with how many poses are in each one.
+3. Press **Install**.
+
+### Animations: the character moves
+
+![The launcher: the groups of animations of the game, with how many there are in each one](img/launcher-animations.jpg)
+
+1. Choose the character for the pictures, in the same screen as the poses, and press **Install**.
+2. CharaStudio reads your animations, and the launcher shows them by group, with how many there are in each one. Tick the groups you want. The bottom of the window says how long they will take.
+3. Press **Continue**. It records them and makes the library.
+
+The launcher opens CharaStudio, or uses the one that you have open, and leaves it open at the end. If it is already open, its scene has to be empty: the launcher waits until you save yours.
 
 If you already have some of them in Blender, it only makes what is missing. The animations of the adult scenes of the game are left out.
 

@@ -8,6 +8,8 @@ One window that puts everything in its place, in your Blender and in your game.
 2. Tick what you want, or **Select all**. Nothing is ticked at first. It says what you already have, what is old and what is missing.
 3. Press **Install**. What it replaces is copied to a backup first.
 
+[Characters](#characters) · [Outfits](#outfits) · [Poses and animations](poses-and-animations.md) · [Maps](maps.md) · [Drop your cards on the window](#drop-your-cards-on-the-window) · [Put them in your scene](#put-them-in-your-scene) · [CharaStudio and Blender open](#charastudio-and-blender-open) · [The log](#if-something-goes-wrong-the-log)
+
 When there is a newer release it says so, with what is new, and updates what you have only if you want.
 
 The AppImage brings the parts inside, so it also installs without internet. [MMD Tools](https://extensions.blender.org/add-ons/mmd-tools/), if you do not have it, does need it.
@@ -16,19 +18,19 @@ The AppImage brings the parts inside, so it also installs without internet. [MMD
 |---|---|
 | KKBP Plus | [The importer](characters.md), Click to Play, [Studio Export](studio-export.md), [Studio Motion](studio-motion.md) and Studio Poses |
 | KKBridge | [Whole scenes](../blender/kkbridge_blender/README.md), in Blender and in CharaStudio |
-| Characters | Several of your characters, chosen by their card, in Blender's asset library: [which outfits they bring](#characters-and-outfits) |
-| Outfits | The clothes saved in your Koikatsu, in the asset library with their picture. [Drag one onto a character](../blender/kkbridge_blender/README.md#clothes-on-any-character) |
+| Characters | Several of your characters, chosen by their card, in Blender's asset library: [which outfits they bring](#characters) |
+| Outfits | The clothes saved in your Koikatsu, [in the asset library](#outfits) with their picture. [Drag one onto a character](../blender/kkbridge_blender/README.md#clothes-on-any-character) |
 | Poses, Animations, Loops | [The library](poses-and-animations.md) with what your game has |
 | Maps | [The maps](maps.md) of your game, as a library |
 | KK Sliders | [Sliders for characters of other games](../blender/kk_sliders/README.md) |
 | KK Print | [STL files for a 3D printer](kk-print.md) |
 | CharaStudio Tools | For CharaStudio, not for Blender. For now it is one tool: [Partial Replace](partial-replace.md), which changes only the hair, the face, the body, the clothes or the accessories of a character |
 
-## Characters and Outfits
-
-![The launcher: your characters and your outfits, with their pictures and their folders](img/launcher-characters.jpg)
-
 Before you start, the bottom of the window tells you around how long it will take and how much disk: for characters, outfits, animations and maps.
+
+## Characters
+
+![The launcher: your chara cards with their pictures and their folders, and what goes in the library](img/launcher-people.jpg)
 
 With **Characters** ticked, the next screen shows your cards, in the folders you have them in. Click a folder to go in. Choose one card or many, and what goes in the library:
 
@@ -49,6 +51,10 @@ With **The characters**, choose also which outfits they bring:
 
 All of them come in one character, and in Blender you [change from one to another](../blender/kkbridge_blender/README.md#several-characters-at-once). CharaStudio has to be open while they are made: [the launcher uses the one that you have open, or opens it](#charastudio-and-blender-open). If the game itself is open, close it first: some mods do not let the two work at the same time.
 
+## Outfits
+
+![The launcher: your outfits with their pictures and their folders, in 3D or only their cards, and the hair of the outfit](img/launcher-outfits.jpg)
+
 **Outfits** shows the clothes of `UserData/coordinate`, also with their pictures and folders. Nothing is ticked at first: tick the ones you want, or **All**. Then choose what goes in the library:
 
 | What goes in the library | How long | When you drag one onto a character |
@@ -60,7 +66,7 @@ Each outfit is saved once, and it takes the body of whoever wears it. Some bring
 
 ## Drop your cards on the window
 
-![The launcher after dropping a folder: 3 chara cards, 2 of Koikatsu Sunshine and 3 outfits, and what was left out](img/launcher-drop.jpg)
+![The launcher while a folder is dragged over it, and after dropping it: 3 chara cards, 2 of Koikatsu Sunshine and 3 outfits, and what was left out](img/launcher-drop.jpg)
 
 You do not have to look for them one by one. Drag chara cards, outfits or a whole folder from your file manager to the launcher, all mixed if you want. It looks inside each file and says what it is:
 
@@ -68,11 +74,17 @@ You do not have to look for them one by one. Drag chara cards, outfits or a whol
 |---|---|
 | Chara cards and outfits | They are ticked, and you go to the screen where you choose how to make them |
 | Scenes of CharaStudio | Left out. They go to Blender with [EXPORT ALL](studio-motion.md) |
-| Chara cards of Koikatsu Sunshine | The launcher makes a copy for the first Koikatsu and ticks it. What only Sunshine has, and the mods that you do not have, will be missing |
+| Chara cards of Koikatsu Sunshine | The launcher makes [a copy for the first Koikatsu](#cards-of-koikatsu-sunshine) and ticks it |
 | Cards of other games | Left out: this game cannot read them |
 | Pictures without a card | Left out. Some websites take the card out of the picture: download the original file |
 
 The ones that your Koikatsu does not have are copied to it, in a folder called `KKBP Plus` inside `UserData/chara` or `UserData/coordinate`. Your own files stay where they are, and a card that you already have is not copied twice.
+
+### Cards of Koikatsu Sunshine
+
+Koikatsu cannot read the chara cards of Koikatsu Sunshine, even if the file has a name like the others. Drop one on the launcher and it makes a converted copy, with its face, its body, its hair and its outfits. The original file does not change.
+
+The copy comes without the items that only Sunshine has, and without the mods that you have not installed. If Koikatsu does not have the personality of the character, the copy gets another one, which makes no difference in Blender.
 
 ## Put them in your scene
 
@@ -88,7 +100,7 @@ In Blender, open an **Asset Browser** and choose the library **KKBP Plus**. Then
 
 You do not have to close anything to make characters, outfits, poses, animations or maps.
 
-![The launcher with CharaStudio already open, and the end, with Close and Make more](img/launcher-open.jpg)
+![The launcher at the end: everything is ready, the library is in the Blender that was open, with Close and Make more](img/launcher-end.jpg)
 
 | What is open | What the launcher does |
 |---|---|
