@@ -1,5 +1,7 @@
 # KKBP Plus
 
+> **A fork of [KKBP](https://github.com/kkbp-dev/kkbp), by the KKBP developers**, with [KKBridge](https://github.com/rintrint/KKBridge), by rintrint, and a launcher. It is not made or supported by them. [Credits](CREDITS.md)
+
 Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and animations, with a launcher that installs everything for you.
 
 **Start here: [First steps](docs/first-steps.md)** · [Install](#install) · [Only one part](docs/downloads.md) · [Help](docs/help.md)
