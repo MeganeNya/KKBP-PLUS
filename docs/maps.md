@@ -4,6 +4,8 @@
 
 The maps of **your own** CharaStudio as a library in Blender's Asset Browser, with a picture of each one, to put behind any character. None of them come in this repository: they are read from your game, with the mods you have.
 
+The library is made by the launcher: <a href="../../../releases/latest/download/KKBP-Plus-x86_64.AppImage"><img src="img/get-launcher.png" height="31" alt="Download the launcher for Linux"></a>
+
 ## Maps or KKBridge?
 
 There are two ways to bring scenery to Blender, and you can have both:

@@ -8,6 +8,8 @@ KKBP draws the characters flat, as the game does. That is nice, and it also mean
 
 [Which button is it](#which-button-is-it) · [How it is made](#how-it-is-made) · [The numbers](#the-numbers) · [Realistic or Showcase?](#realistic-or-showcase) · [Change it to your taste](#change-it-to-your-taste)
 
+**Without the launcher**: <a href="../../../releases/latest/download/Blender-KKBridge.zip"><img src="img/get-blender-kkbridge.png" height="31" alt="Download KKBridge for Blender"></a> [What it needs and where it goes](downloads.md).
+
 ## Which button is it
 
 It used to have three names: *PBR* in the list, *PBR materials* in one button and *Remove style* in another. Now it is **Realistic** everywhere. They are in **N > KKBridge > KKBridge animation > Look of the selected character**.

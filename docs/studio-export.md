@@ -4,6 +4,8 @@ A CharaStudio plugin that exports the selected character for Blender, as it is i
 
 ![The panel of Studio Export in CharaStudio, with its parts numbered](img/studio-export-panel.jpg)
 
+**Without the launcher**: <a href="../../../releases/latest/download/CharaStudio-Studio-Export.zip"><img src="img/get-studio-export.png" height="31" alt="Download Studio Export for CharaStudio"></a> [What it needs and where it goes](downloads.md).
+
 ## Use
 
 1. Click the character in **Workspace** and open the panel with the **PMX** button or **Ctrl + Shift + P**.

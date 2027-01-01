@@ -6,6 +6,8 @@ A character as closed STL files for a 3D printer, whole or in pieces, in any pos
 
 *What there is in Blender, and the STL that comes out. The eyes, the brows and the mouth are only a picture in the game: here they become relief, also the > < eyes.*
 
+**Without the launcher**: <a href="../../../releases/latest/download/Blender-KK-Print.zip"><img src="img/get-blender-kk-print.png" height="31" alt="Download KK Print for Blender"></a> [What it needs and where it goes](downloads.md).
+
 ## Use
 
 ![The panel of KK Print, with each option numbered and explained](img/panel-print.jpg)

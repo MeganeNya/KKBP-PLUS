@@ -74,5 +74,4 @@ License: MIT, like the rest of KKBP Plus.
 
 ## Install
 
-With the launcher of KKBP Plus, or by hand: `kk_sliders-….zip` of the release in **Edit > Preferences > Add-ons > Install from
-Disk**.
+With the launcher of KKBP Plus, or by hand: [download only this part](../../docs/downloads.md).

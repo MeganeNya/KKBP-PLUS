@@ -2,7 +2,7 @@
 
 Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and animations, with a launcher that installs everything for you.
 
-**Start here: [First steps](docs/first-steps.md)** · [Install](#install) · [Help](docs/help.md)
+**Start here: [First steps](docs/first-steps.md)** · [Install](#install) · [Only one part](docs/downloads.md) · [Help](docs/help.md)
 
 | Guides | |
 |---|---|
@@ -16,6 +16,8 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 ## KKBridge
 
 **Your whole CharaStudio scene in Blender, with one button in each program.** The characters with their face, movement and physics, the scenery, the lights, the sky and the camera.
+
+<a href="../../releases/latest/download/Blender-KKBridge.zip"><img src="docs/img/get-blender-kkbridge.png" height="31" alt="Download KKBridge for Blender"></a> <a href="../../releases/latest/download/CharaStudio-Studio-Motion.zip"><img src="docs/img/get-studio-motion.png" height="31" alt="Download Studio Motion for CharaStudio"></a> <a href="../../releases/latest/download/CharaStudio-KKBridge.zip"><img src="docs/img/get-studio-kkbridge.png" height="31" alt="Download KKBridge for CharaStudio"></a>
 
 <a href="blender/kkbridge_blender/README.md"><img src="docs/img/kkbridge-hero.jpg" width="100%" alt="A CharaStudio scene opened in Blender with KKBridge"></a>
 
@@ -59,23 +61,25 @@ It is built on the original [KKBridge, by **rintrint**](https://github.com/rintr
 
 ## Everything else
 
+Each button downloads only that part, without the launcher: blue for Blender, pink for CharaStudio. **[What each one needs and where it goes](docs/downloads.md)**.
+
 ### In Blender
 
 <table>
 <tr>
-<td width="25%" valign="top"><a href="docs/characters.md"><img src="docs/img/characters.jpg" alt="Characters"></a><br><b><a href="docs/characters.md">Characters</a></b><br>Your Koikatsu characters, chosen by picture, with joints, eyes and cloth like in the game and six looks for Cycles.</td>
-<td width="25%" valign="top"><a href="docs/faces.md"><img src="docs/img/faces.jpg" alt="150 faces"></a><br><b><a href="docs/faces.md">150 faces</a></b><br>Five faces for each of thirty emotions, with one click, and controls on the face to make your own.</td>
-<td width="25%" valign="top"><a href="docs/poses-and-animations.md"><img src="docs/img/poses.jpg" alt="Poses and animations"></a><br><b><a href="docs/poses-and-animations.md">Poses and animations</a></b><br>The ones of your own CharaStudio in the Asset Browser. Click to Play: one click, and the character moves.</td>
-<td width="25%" valign="top"><a href="docs/maps.md"><img src="docs/img/maps.jpg" alt="Maps"></a><br><b><a href="docs/maps.md">Maps</a></b><br>The maps of your own game in the Asset Browser. Drag one, and your character has a place to be.</td>
+<td width="25%" valign="top"><a href="docs/characters.md"><img src="docs/img/characters.jpg" alt="Characters"></a><br><b><a href="docs/characters.md">Characters</a></b><br>Your Koikatsu characters, chosen by picture, with joints, eyes and cloth like in the game and six looks for Cycles.<br><br><a href="../../releases/latest/download/Blender-KKBP-Plus.zip"><img src="docs/img/get-blender-kkbp-plus.png" height="31" alt="Download KKBP Plus for Blender"></a> <a href="../../releases/latest/download/CharaStudio-Studio-Export.zip"><img src="docs/img/get-studio-export.png" height="31" alt="Download Studio Export for CharaStudio"></a></td>
+<td width="25%" valign="top"><a href="docs/faces.md"><img src="docs/img/faces.jpg" alt="150 faces"></a><br><b><a href="docs/faces.md">150 faces</a></b><br>Five faces for each of thirty emotions, with one click, and controls on the face to make your own.<br><br><a href="../../releases/latest/download/Blender-KKBP-Plus.zip"><img src="docs/img/get-blender-kkbp-plus.png" height="31" alt="Download KKBP Plus for Blender"></a></td>
+<td width="25%" valign="top"><a href="docs/poses-and-animations.md"><img src="docs/img/poses.jpg" alt="Poses and animations"></a><br><b><a href="docs/poses-and-animations.md">Poses and animations</a></b><br>The ones of your own CharaStudio in the Asset Browser. Click to Play: one click, and the character moves.<br><br><a href="../../releases/latest/download/Blender-KKBP-Plus.zip"><img src="docs/img/get-blender-kkbp-plus.png" height="31" alt="Download KKBP Plus for Blender"></a> <a href="../../releases/latest/download/Blender-Click-to-Play.zip"><img src="docs/img/get-blender-click-to-play.png" height="31" alt="Download Click to Play for Blender"></a> <a href="../../releases/latest/download/CharaStudio-Studio-Poses.zip"><img src="docs/img/get-studio-poses.png" height="31" alt="Download Studio Poses for CharaStudio"></a></td>
+<td width="25%" valign="top"><a href="docs/maps.md"><img src="docs/img/maps.jpg" alt="Maps"></a><br><b><a href="docs/maps.md">Maps</a></b><br>The maps of your own game in the Asset Browser. Drag one, and your character has a place to be.<br><br><a href="../../releases/latest/download/KKBP-Plus-x86_64.AppImage"><img src="docs/img/get-launcher.png" height="31" alt="Download the launcher for Linux"></a></td>
 </tr>
 <tr>
-<td width="50%" colspan="2" valign="top"><a href="docs/clothes-and-looks.md"><img src="docs/img/clothes-wide.jpg" alt="Clothes"></a><br><b><a href="docs/clothes-and-looks.md">Clothes</a></b><br>Drop an outfit of your game on a character and it wears it: <b>from Koikatsu</b> or <b>from another game</b>. Take off only the skirt, the shoes or a tail, and go back when you want.</td>
-<td width="50%" colspan="2" valign="top"><a href="docs/sliders.md"><img src="docs/img/sliders.jpg" alt="Sliders"></a><br><b><a href="docs/sliders.md">Sliders</a></b><br>The face and body sliders of Koikatsu's character maker inside Blender, with Vibrancy to move the whole body in one go. They work on <b>your Koikatsu characters</b>, clothes and hair included, and on <b>characters of other games</b>. If a part breaks, you fix it with a click.</td>
+<td width="50%" colspan="2" valign="top"><a href="docs/clothes-and-looks.md"><img src="docs/img/clothes-wide.jpg" alt="Clothes"></a><br><b><a href="docs/clothes-and-looks.md">Clothes</a></b><br>Drop an outfit of your game on a character and it wears it: <b>from Koikatsu</b> or <b>from another game</b>. Take off only the skirt, the shoes or a tail, and go back when you want.<br><br><a href="../../releases/latest/download/Blender-KKBridge.zip"><img src="docs/img/get-blender-kkbridge.png" height="31" alt="Download KKBridge for Blender"></a> <a href="../../releases/latest/download/Blender-KK-Sliders.zip"><img src="docs/img/get-blender-kk-sliders.png" height="31" alt="Download KK Sliders for Blender"></a></td>
+<td width="50%" colspan="2" valign="top"><a href="docs/sliders.md"><img src="docs/img/sliders.jpg" alt="Sliders"></a><br><b><a href="docs/sliders.md">Sliders</a></b><br>The face and body sliders of Koikatsu's character maker inside Blender, with Vibrancy to move the whole body in one go. They work on <b>your Koikatsu characters</b>, clothes and hair included, and on <b>characters of other games</b>. If a part breaks, you fix it with a click.<br><br><a href="../../releases/latest/download/Blender-KKBP-Plus.zip"><img src="docs/img/get-blender-kkbp-plus.png" height="31" alt="Download KKBP Plus for Blender"></a> <a href="../../releases/latest/download/Blender-KK-Sliders.zip"><img src="docs/img/get-blender-kk-sliders.png" height="31" alt="Download KK Sliders for Blender"></a></td>
 </tr>
 <tr>
-<td width="50%" colspan="2" valign="top"><a href="docs/physics.md"><img src="docs/img/physics-wide.jpg" alt="Live physics"></a><br><b><a href="docs/physics.md">Live physics</a></b><br>Hair, skirt and body move while you play the animation, and the legs do not go through the skirt.</td>
-<td width="25%" valign="top"><a href="docs/realistic-look.md"><img src="docs/img/realistic.jpg" alt="The Realistic look"></a><br><b><a href="docs/realistic-look.md">The Realistic look</a></b><br>Skin, hair and cloth that take your light. What it is, which button, and how it is made.</td>
-<td width="25%" valign="top"><a href="docs/kk-print.md"><img src="docs/img/kk-print.jpg" alt="KK Print"></a><br><b><a href="docs/kk-print.md">KK Print</a></b><br>A character as closed STL files for a 3D printer, whole or in pieces, in any pose.</td>
+<td width="50%" colspan="2" valign="top"><a href="docs/physics.md"><img src="docs/img/physics-wide.jpg" alt="Live physics"></a><br><b><a href="docs/physics.md">Live physics</a></b><br>Hair, skirt and body move while you play the animation, and the legs do not go through the skirt.<br><br><a href="../../releases/latest/download/Blender-KKBP-Plus.zip"><img src="docs/img/get-blender-kkbp-plus.png" height="31" alt="Download KKBP Plus for Blender"></a></td>
+<td width="25%" valign="top"><a href="docs/realistic-look.md"><img src="docs/img/realistic.jpg" alt="The Realistic look"></a><br><b><a href="docs/realistic-look.md">The Realistic look</a></b><br>Skin, hair and cloth that take your light. What it is, which button, and how it is made.<br><br><a href="../../releases/latest/download/Blender-KKBridge.zip"><img src="docs/img/get-blender-kkbridge.png" height="31" alt="Download KKBridge for Blender"></a></td>
+<td width="25%" valign="top"><a href="docs/kk-print.md"><img src="docs/img/kk-print.jpg" alt="KK Print"></a><br><b><a href="docs/kk-print.md">KK Print</a></b><br>A character as closed STL files for a 3D printer, whole or in pieces, in any pose.<br><br><a href="../../releases/latest/download/Blender-KK-Print.zip"><img src="docs/img/get-blender-kk-print.png" height="31" alt="Download KK Print for Blender"></a></td>
 </tr>
 </table>
 
@@ -83,9 +87,9 @@ It is built on the original [KKBridge, by **rintrint**](https://github.com/rintr
 
 <table>
 <tr>
-<td width="33%" valign="top"><a href="docs/studio-export.md"><img src="docs/img/studio-export.jpg" alt="Studio Export"></a><br><b><a href="docs/studio-export.md">Studio Export</a></b><br>A PMX button: the selected character, as it is in Studio, ready for Blender.</td>
-<td width="33%" valign="top"><a href="docs/studio-motion.md"><img src="docs/img/studio-motion.jpg" alt="Studio Motion"></a><br><b><a href="docs/studio-motion.md">Studio Motion</a></b><br>EXPORT ALL takes the whole scene to Blender with one button. Also a single frame, or only the scenery.</td>
-<td width="33%" valign="top"><a href="docs/partial-replace.md"><img src="docs/img/partial-replace.jpg" alt="Partial Replace"></a><br><b><a href="docs/partial-replace.md">Partial Replace</a></b><br>Changes only the hair, the face, the body, the clothes or the accessories, taken from another card.</td>
+<td width="33%" valign="top"><a href="docs/studio-export.md"><img src="docs/img/studio-export.jpg" alt="Studio Export"></a><br><b><a href="docs/studio-export.md">Studio Export</a></b><br>A PMX button: the selected character, as it is in Studio, ready for Blender.<br><br><a href="../../releases/latest/download/CharaStudio-Studio-Export.zip"><img src="docs/img/get-studio-export.png" height="31" alt="Download Studio Export for CharaStudio"></a></td>
+<td width="33%" valign="top"><a href="docs/studio-motion.md"><img src="docs/img/studio-motion.jpg" alt="Studio Motion"></a><br><b><a href="docs/studio-motion.md">Studio Motion</a></b><br>EXPORT ALL takes the whole scene to Blender with one button. Also a single frame, or only the scenery.<br><br><a href="../../releases/latest/download/CharaStudio-Studio-Motion.zip"><img src="docs/img/get-studio-motion.png" height="31" alt="Download Studio Motion for CharaStudio"></a> <a href="../../releases/latest/download/CharaStudio-KKBridge.zip"><img src="docs/img/get-studio-kkbridge.png" height="31" alt="Download KKBridge for CharaStudio"></a></td>
+<td width="33%" valign="top"><a href="docs/partial-replace.md"><img src="docs/img/partial-replace.jpg" alt="Partial Replace"></a><br><b><a href="docs/partial-replace.md">Partial Replace</a></b><br>Changes only the hair, the face, the body, the clothes or the accessories, taken from another card.<br><br><a href="../../releases/latest/download/CharaStudio-Partial-Replace.zip"><img src="docs/img/get-studio-partial-replace.png" height="31" alt="Download Partial Replace for CharaStudio"></a></td>
 </tr>
 </table>
 
@@ -112,11 +116,9 @@ Everything is in the [latest release](../../releases/latest). The first time, cl
 2. Open it, choose the folder of your Koikatsu and your Blender, and tick what you want.
 3. Press **Install**. What it replaces is copied to a backup first.
 
-**By hand** (the only way on Windows for now, where it has not been tried)
+**By hand, or only one part** (the only way on Windows for now, where it has not been tried)
 
-1. In Blender, install **[MMD Tools](https://extensions.blender.org/add-ons/mmd-tools/)** from **Edit > Preferences > Get Extensions**.
-2. In **Edit > Preferences > Add-ons > Install from Disk**, choose `kkbp-….zip`, and any of `charastudio_click_play-….zip`, `kkbridge_blender-….zip`, `kk_sliders-….zip` and `kk_print-….zip`. Enable them.
-3. Unzip the `KKBP.….zip` files, and `KKBridge-….zip` for whole scenes, on the folder of the game, where `CharaStudio.exe` is.
+Each part has its own download: the add-ons go in Blender with **Install from Disk**, and the plugins are unzipped on the folder of the game. **[All the downloads, with what each one needs](docs/downloads.md)**.
 
 ## What is in each folder
 

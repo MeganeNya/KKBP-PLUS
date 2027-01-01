@@ -8,6 +8,8 @@ From a character in Blender to the same character with clothes of Koikatsu and t
 
 [Before you start](#before-you-start) · [Your coordinates, saved once](#your-coordinates-saved-once) · [1. Put the clothes on](#1-put-the-clothes-on) · [2. Choose the look](#2-choose-the-look) · [3. See it](#3-see-it) · [Save it dressed](#save-it-dressed) · [Take off one part](#take-off-one-part) · [Fix holes and skin that comes through](#fix-holes-and-skin-that-comes-through) · [Change your mind](#change-your-mind) · [Which look do the clothes take?](#which-look-do-the-clothes-take)
 
+**Without the launcher**: <a href="../../../releases/latest/download/Blender-KKBP-Plus.zip"><img src="img/get-blender-kkbp-plus.png" height="31" alt="Download KKBP Plus for Blender"></a> <a href="../../../releases/latest/download/Blender-KKBridge.zip"><img src="img/get-blender-kkbridge.png" height="31" alt="Download KKBridge for Blender"></a> <a href="../../../releases/latest/download/Blender-KK-Sliders.zip"><img src="img/get-blender-kk-sliders.png" height="31" alt="Download KK Sliders for Blender"></a> [What it needs and where it goes](downloads.md).
+
 ## Before you start
 
 1. Install **KKBP Plus**, **KKBridge** and **KK Sliders** with the [launcher](launcher.md). KK Sliders is only for characters of other games: it measures their body.

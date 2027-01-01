@@ -6,6 +6,8 @@ A CharaStudio plugin that changes only one part of a character. The hair, the fa
 
 *Chika and Nagi, exchanging one thing each time. With the body, the height also changes.*
 
+**Without the launcher**: <a href="../../../releases/latest/download/CharaStudio-Partial-Replace.zip"><img src="img/get-studio-partial-replace.png" height="31" alt="Download Partial Replace for CharaStudio"></a> [What it needs and where it goes](downloads.md).
+
 ## Use
 
 ![The panel of Partial Replace, with the steps numbered](img/partial-replace-panel.jpg)

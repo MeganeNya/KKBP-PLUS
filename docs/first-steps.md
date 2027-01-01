@@ -10,6 +10,8 @@ You need Blender 5.2 or newer, and Koikatsu with CharaStudio, BepInEx and KKBP E
 2. Open the [launcher](launcher.md), choose the folder of your Koikatsu and your Blender, tick **KKBP Plus** and **KKBridge**, and press **Install**.
 3. Open Blender and press **N** with the mouse on the 3D view. At the right there are two new tabs: **KKBP** and **KKBridge**.
 
+**Without the launcher**: download [only the parts that you want](downloads.md) and put them in their place by hand.
+
 If you had the original KKBP, turn it off in **Edit > Preferences > Add-ons**. The two cannot be on at the same time.
 
 ### When do I need CharaStudio?

@@ -55,6 +55,19 @@ def libraries(game, folder):
     return files
 
 
+def file_name(where, name):
+    """The name of a zip says where it goes. It has no version, so that the download buttons of the pages always bring the newest one."""
+    return f"{where}-{name.removesuffix(' for CharaStudio').replace(' ', '-')}.zip"
+
+
+def check_buttons(files):
+    """The pages only have buttons for files of the release."""
+    for page in ROOT.rglob("*.md"):
+        for name in re.findall(r"releases/latest/download/([^)\"\s]+)", page.read_text(encoding="utf-8")):
+            if name not in files:
+                raise SystemExit(f"{page.relative_to(ROOT)} has a button for {name}, which is not in the release")
+
+
 def pack(target, files):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         for name, path in files.items():
@@ -90,7 +103,7 @@ def main():
     parts = []
     for key, name, module, boxes in BLENDER:
         version, files = addon(module)
-        parts.append((key, name, pack(DIST / f"{Path(module).stem}-{version}.zip", files), "blender", boxes, {"module": Path(module).stem, "version": version}))
+        parts.append((key, name, pack(DIST / file_name("Blender", name), files), "blender", boxes, {"module": Path(module).stem, "version": version}))
     with tempfile.TemporaryDirectory() as folder:
         subprocess.run([ROOT / "studio" / "build.sh", options.game, folder], check=True)
         for key, name, dll, source, boxes in STUDIO:
@@ -100,7 +113,7 @@ def main():
             digest = hashlib.sha256(built.read_bytes()).hexdigest()
             more = {**libraries(options.game, folder), "KKBridge/LICENSES.txt": ROOT / "studio" / "bridge" / "LICENSES.txt"} if key == "bridge_studio" else {}
             files = {f"BepInEx/plugins/{n}": file for n, file in {f"{dll}.dll": built, **more}.items()}
-            parts.append((key, name, pack(DIST / f"{Path(dll).name}-{version}.zip", files), "studio", boxes,
+            parts.append((key, name, pack(DIST / file_name("CharaStudio", name), files), "studio", boxes,
                           {"version": version, "files": {f"{dll}.dll": digest, **dict.fromkeys(more, "")}}))      # "": any version will do
     own = re.search(r'^VERSION = "([\d.]+)"', (ROOT / "launcher" / "launcher.py").read_text(encoding="utf-8"), re.M)[1]
     file = pack(DIST / f"launcher-{own}.zip", {p.name: p for p in sorted((ROOT / "launcher").iterdir()) if p.is_file()})
@@ -110,7 +123,8 @@ def main():
         data = file.read_bytes()
         catalog["parts"].append({"id": key, "name": name, "file": file.name, "where": where, "for": boxes, "size": len(data),
                                  "sha256": hashlib.sha256(data).hexdigest(), **more})
-        print(f"{len(data) / 1e6:6.2f} MB  {file.name}")
+        print(f"{len(data) / 1e6:6.2f} MB  {file.name}  {more['version']}")
+    check_buttons({part["file"] for part in catalog["parts"]} | {"KKBP-Plus-x86_64.AppImage"})
     (DIST / "catalog.json").write_text(json.dumps(catalog, indent=1), encoding="utf-8")
 
 

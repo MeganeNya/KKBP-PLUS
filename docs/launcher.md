@@ -12,6 +12,8 @@ One window that puts everything in its place, in your Blender and in your game.
 
 When there is a newer release it says so, with what is new, and updates what you have only if you want.
 
+Do you want only one part, and to put it there yourself? [Each one has its own download](downloads.md).
+
 The AppImage brings the parts inside, so it also installs without internet. [MMD Tools](https://extensions.blender.org/add-ons/mmd-tools/), if you do not have it, does need it.
 
 | Box | What it installs |

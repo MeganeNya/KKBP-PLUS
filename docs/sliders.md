@@ -14,6 +14,8 @@ Both have the same sliders, in the same order:
 - **Easy**: Vibrancy, which moves bust, butt, waist, hips, thighs and height in one go, and the general sliders of the face and the body.
 - **Advanced**: all the sliders of the maker, by its same sections, and the ones that the KKABMX mod adds.
 
+**Without the launcher**: <a href="../../../releases/latest/download/Blender-KKBP-Plus.zip"><img src="img/get-blender-kkbp-plus.png" height="31" alt="Download KKBP Plus for Blender"></a> <a href="../../../releases/latest/download/Blender-KK-Sliders.zip"><img src="img/get-blender-kk-sliders.png" height="31" alt="Download KK Sliders for Blender"></a> [What it needs and where it goes](downloads.md).
+
 ## On a Koikatsu character
 
 ![Vibrancy from 0 to 100 on a Koikatsu character, and then five sliders of the face](img/sliders-koikatsu.webp)

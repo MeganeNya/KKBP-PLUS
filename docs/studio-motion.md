@@ -6,6 +6,8 @@ A CharaStudio plugin that records what Studio plays and takes it to Blender. Its
 
 > **Export Timeline to VMD** is the work of **[rintrint](https://github.com/rintrint/KKBridge)**, the author of the original **KKBridge**. The movement of all the other buttons is built on it, with our capture of the bones and the face added. Thank you.
 
+**Without the launcher**: <a href="../../../releases/latest/download/CharaStudio-Studio-Motion.zip"><img src="img/get-studio-motion.png" height="31" alt="Download Studio Motion for CharaStudio"></a> <a href="../../../releases/latest/download/CharaStudio-KKBridge.zip"><img src="img/get-studio-kkbridge.png" height="31" alt="Download KKBridge for CharaStudio"></a> [What it needs and where it goes](downloads.md).
+
 ## Use
 
 1. Open your scene in CharaStudio and wait until the map is there.

@@ -6,6 +6,8 @@ Five faces for each of thirty emotions, ready to use on any character: Angry, An
 
 ![The panel of the faces in Blender, with its parts numbered](img/panel-faces.jpg)
 
+**Without the launcher**: <a href="../../../releases/latest/download/Blender-KKBP-Plus.zip"><img src="img/get-blender-kkbp-plus.png" height="31" alt="Download KKBP Plus for Blender"></a> [What it needs and where it goes](downloads.md).
+
 ## Use
 
 1. Select the character and open **N → KKBP → KKBP Extras → CharaStudio faces**. If it has no face control yet, press **Add face control**.

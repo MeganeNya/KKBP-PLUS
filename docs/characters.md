@@ -8,6 +8,8 @@ The add-on is `blender/kkbp`, a fork of [KKBP](https://gitgoon.dev/kkbp-dev/KKBP
 
 There are two ways to bring a character: [choose them in the launcher](#choose-them-in-the-launcher), one or many at once, or [import one in Blender](#import-one-in-blender).
 
+**Without the launcher**: <a href="../../../releases/latest/download/Blender-KKBP-Plus.zip"><img src="img/get-blender-kkbp-plus.png" height="31" alt="Download KKBP Plus for Blender"></a> <a href="../../../releases/latest/download/CharaStudio-Studio-Export.zip"><img src="img/get-studio-export.png" height="31" alt="Download Studio Export for CharaStudio"></a> <a href="../../../releases/latest/download/CharaStudio-Studio-Poses.zip"><img src="img/get-studio-poses.png" height="31" alt="Download Studio Poses for CharaStudio"></a> [What it needs and where it goes](downloads.md).
+
 ## Choose them in the launcher
 
 Tick **Characters** in the [launcher](launcher.md), and **Outfits** if you want more clothes for them:

@@ -6,6 +6,8 @@
 
 Hair, skirt, chest and accessories move while the animation plays, on any animation, with the settings that each piece has in the game. The simulation is our own code, written to behave like the game's.
 
+**Without the launcher**: <a href="../../../releases/latest/download/Blender-KKBP-Plus.zip"><img src="img/get-blender-kkbp-plus.png" height="31" alt="Download KKBP Plus for Blender"></a> <a href="../../../releases/latest/download/CharaStudio-Studio-Poses.zip"><img src="img/get-studio-poses.png" height="31" alt="Download Studio Poses for CharaStudio"></a> [What it needs and where it goes](downloads.md).
+
 ## Use
 
 1. Select the character. In Blender, open **N > KKBP > KKBP Extras**.

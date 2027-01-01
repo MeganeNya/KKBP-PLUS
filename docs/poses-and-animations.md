@@ -4,6 +4,8 @@
 
 The poses and animations of **your own** CharaStudio as a library in Blender's Asset Browser, with a picture of each one. None of them come in this repository: they are read from your game, with the mods you have.
 
+**Without the launcher**: <a href="../../../releases/latest/download/Blender-KKBP-Plus.zip"><img src="img/get-blender-kkbp-plus.png" height="31" alt="Download KKBP Plus for Blender"></a> <a href="../../../releases/latest/download/Blender-Click-to-Play.zip"><img src="img/get-blender-click-to-play.png" height="31" alt="Download Click to Play for Blender"></a> <a href="../../../releases/latest/download/CharaStudio-Studio-Poses.zip"><img src="img/get-studio-poses.png" height="31" alt="Download Studio Poses for CharaStudio"></a> [What it needs and where it goes](downloads.md). By hand you can bring the poses; the library of animations is made by the launcher.
+
 ## Make the library
 
 In the [launcher](launcher.md), tick what you want:
