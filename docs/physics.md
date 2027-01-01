@@ -13,7 +13,34 @@ Hair, skirt, chest and accessories move while the animation plays, on any animat
 3. Press **Space** to play the animation.
 4. When you like it, press **Bake**. Always before a render.
 
-Characters that come with [KKBridge](../blender/kkbridge_blender/README.md) already bring the physics of CharaStudio, and you can turn this on instead.
+Did it come with a scene of CharaStudio? Then it already moves with [the author's physics](#live-physics-or-the-authors-physics), and you can change it for this one.
+
+## Live physics, or the author's physics?
+
+There are two, and you choose one for each character. The author is whoever made the scene in CharaStudio: you, or somebody else.
+
+| | Live physics | The author's physics |
+|---|---|---|
+| **What it is** | Blender works it out while the animation plays | The movement that the hair and the clothes had in CharaStudio, recorded frame by frame |
+| **With another animation** | Yes, with any | No, it belongs to that animation |
+| **When something goes through the body** | [**No clipping**](#three-ways) corrects it | It stays as the author left it |
+| **If you change the clothes or the body** | It follows the change | It was recorded with the old ones |
+| **How it comes** | With every character that you import | With [**Scenes**](launcher.md#scenes) of the launcher, **EXPORT ALL**, or **EXPORT PHYSICS** alone |
+| **How to use it** | **Live physics**, in **KKBP Extras** | It is on when the scene arrives. Alone: **Import capture (.kkmotion)** |
+| **Choose it** | To animate, to dance, to use the character anywhere | To have that scene exactly as it was |
+
+To go from the author's to the live one, press **Live physics** on that character. The recorded one stays underneath: to go back, press the **X** next to that button.
+
+On a different character, **Import capture** takes only the motion, and the physics is worked out for that body.
+
+### I changed the physics in CharaStudio. Does it come?
+
+Yes, and it reaches both:
+
+- **The author's physics** has it always: it is what you saw, whatever you used to change it.
+- **Live physics** reads the settings of each piece (damping, elasticity, stiffness, inertia, radius, gravity, force and colliders) as they were **when you exported the character**. Did you change them later? Export it again.
+
+**A card does not have everything.** When you [drop a card](../blender/kkbridge_blender/README.md#drag-and-drop), only the physics saved in the card comes. What you changed in the scene is in the scene: bring the scene, or select that character there and export it with [Studio Export](studio-export.md). The physics of an **item** of the scene comes as movement, with the scenery.
 
 ## The leg that goes through the skirt
 
@@ -23,7 +50,9 @@ Characters that come with [KKBridge](../blender/kkbridge_blender/README.md) alre
 
 ## Three ways
 
-![The same dance without physics, with the physics as in CharaStudio, and without clipping](img/physics-three-ways.webp)
+![The same capoeira without physics, with the physics as in CharaStudio, and without clipping: only in the last one the skirt stays over the thighs](img/physics-three-ways.webp)
+
+*The same moment of the same animation, [Loop] Capoeira 1. The film stops where it shows the most: in the first two the thighs come out through the skirt.*
 
 | | What it does | When |
 |---|---|---|
@@ -61,23 +90,6 @@ No clipping measures the whole body on each frame, so it is heavier. That is why
 ## The panel
 
 ![The physics panel, with each option numbered and explained](img/panel-physics.jpg)
-
-## I changed the physics in CharaStudio. Does it come?
-
-Yes, in two ways. It depends on what you want to do with it.
-
-| | What comes | When |
-|---|---|---|
-| **The movement** | The hair and the clothes as you saw them, frame by frame, whatever you used to change them | You want that scene as it is. It comes with **EXPORT ALL**, or with [**EXPORT PHYSICS**](#the-exact-movement-of-a-scene) alone |
-| **The settings** | Damping, elasticity, stiffness, inertia, radius, gravity, force and colliders of every piece, as they are **at the moment you export the character** | You want other animations to move with your physics. It is what **Live physics** reads |
-
-- Did you change them after exporting? Export the character again.
-- **A card does not have everything.** When you [drop a card](../blender/kkbridge_blender/README.md#drag-and-drop), only the physics saved in the card comes. What you changed in the scene is in the scene: select that character there and export it with [Studio Export](studio-export.md).
-- The physics of an **item** of the scene comes as movement, with the scenery.
-
-## The exact movement of a scene
-
-**Import capture (.kkmotion)** brings the hair and the clothes exactly as they moved in CharaStudio, recorded with **EXPORT PHYSICS** of [Studio Motion](studio-motion.md). On a different character, only the motion is taken and the physics is worked out for that body.
 
 ## If something fails
 
