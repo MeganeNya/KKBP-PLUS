@@ -8,25 +8,30 @@ Everything else of that export is thrown away. Then the clothes get the style th
 """
 import json
 import re
+import subprocess
+import tempfile
 from pathlib import Path
 
 import bpy
 import numpy as np
 from mathutils import Vector
 
-from . import open_scene, character_kkbp, character_showcase, drop, export_cards, gallery, character_toon, character_pbr
+from . import open_scene, character_kkbp, character_showcase, drop, export_cards, gallery, character_toon, character_pbr, ready_clothes
 
+SHELF, SHELF_INDEX = 'Outfits', 'outfits.json'      # in the asset library: their folder, and which file each one is from
 CLOTHES = 'kkbridge_clothes'            # on the collection of an outfit of the library: its clothes file
 INSIDE = 'kkbridge_clothes_inside'      # the same, from UserData/coordinate
 CARD = 'kkbridge_card'                  # on a rig: the card it is from
 NAME = 'kkbridge_outfit_name'           # on the meshes of an outfit that was put on
 FACES = 'kkbridge_faces'                # on that collection: how many faces the whole outfit has
 SEEN = 'kkbridge_clothes_seen'          # on the rig: the clothes that its skin was last hidden for
+FILE = 'kkbridge_outfit_file'           # on those meshes: the clothes file it is from
 WORN = 'kkbridge_outfit'                # on the collection of an outfit of a character that is not from Koikatsu: its number
 MANNEQUIN = Path(__file__).with_name('mannequin.png')
 BODY = 'body'
 MASKS, MASK_BEFORE = 'kkbp_outfit_masks', 'kkbp_outfit_masks_before'      # of KKBP (outfit_skin.py), on the body
 PHYSICS = ('KK_DynamicBoneData.json', 'KK_DynamicBoneColliderData.json')
+OUTFIT_COLOR = 'COLOR_05'                # of the collections of the outfits, in the Outliner
 FAR = 0.6                               # metres from a character to where the outfit was dropped
 KINDS = ('objects', 'meshes', 'armatures', 'collections', 'materials', 'node_groups', 'images', 'textures', 'texts', 'actions',
          'curves', 'lights', 'cameras', 'shape_keys')
@@ -199,8 +204,13 @@ def arrive(context, item, result):
     if context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
     before, frame = everything(), scene.frame_current
-    with bpy.data.libraries.load(str(item['work'] / 'character.blend'), link=False) as (_source, into):
-        into.collections = [result['collection']]
+    ready, notes = item.get('file'), []
+    export_cards.Shelf.taking = True        # it is not somebody who drops it
+    try:
+        with bpy.data.libraries.load(str(ready or item['work'] / 'character.blend'), link=False) as (_source, into):
+            into.collections = [result['collection']]
+    finally:
+        export_cards.Shelf.taking = False
     top = into.collections[0]
     scene.collection.children.link(top)
     context.view_layer.update()
@@ -213,10 +223,26 @@ def arrive(context, item, result):
             if image.source == 'FILE' and not image.packed_file and image.has_data:
                 image.pack()            # its export is deleted
         style = style_of(scene, rig)
+        if ready:
+            item['folder'] = ready_clothes.unpack(first)
         if from_koikatsu(rig):
+            if ready and not ready_clothes.reshape(context, rig, first):
+                notes.append('It has the shape of an average body: the sliders of this character are not known.')
             number = add_outfit(context, rig, top, first, meshes, batch.name, item['folder'])
+            for obj in meshes:
+                obj[FILE] = str(batch.clothes)
+            if ready:
+                place = next(obj for obj in meshes if obj.get('outfit')).users_collection[0]
+                for copy in ready_clothes.own_hair(rig, number):
+                    copy[NAME], copy[FILE] = batch.name, str(batch.clothes)
+                    copy.name = f'Hair {number} {rig.get("name") or rig.name}'
+                    place.objects.link(copy)
+                if not ready_clothes.paint(rig, [obj for obj in meshes if ready_clothes.painted(obj)], item['mode']):
+                    notes.append('Its hair has the colours of the outfit.')
             note = restyle(context, rig, style)
         else:
+            if ready:
+                ready_clothes.paint(rig, [obj for obj in meshes if ready_clothes.painted(obj)], 'OWN')
             number = fit_outfit(context, rig, top, first, [obj for obj in meshes if obj.get('outfit')], batch.name, style)
             note = restyle(context, rig, style) if style not in (None, 'PBR') else ''
         wear(context, rig, number)
@@ -231,7 +257,7 @@ def arrive(context, item, result):
         left_over(before)
     select(context, rig)
     bpy.ops.ed.undo_push(message=f'Put on {batch.name}')
-    drop.Work.say(f'{batch.name} is on {rig.name}, in {int(drop.time.monotonic() - item["began"])} s. {note}'.strip())
+    drop.Work.say(f'{batch.name} is on {rig.name}, in {int(drop.time.monotonic() - item["began"])} s. {" ".join([note, *notes])}'.strip())
 
 
 def left_over(before):
@@ -283,14 +309,26 @@ def add_outfit(context, rig, top, first, meshes, name, folder):
         obj.name = re.sub(r'\.\d{3}$', '', obj.name).replace('Outfit 00', f'Outfit {number}').replace(first.get('name', '\0'), rig.get('name', ''))
         for collection in list(obj.users_collection):
             if collection not in moved:
-                label = base_name(collection).replace('Outfit 00', f'Outfit {number}').replace(first.get('name', '\0'), rig.get('name', ''))
-                moved[collection] = bpy.data.collections.new(label)
+                moved[collection] = bpy.data.collections.new(f'Outfit {number} · {name}')
+                moved[collection].color_tag = OUTFIT_COLOR
                 home.children.link(moved[collection])
             collection.objects.unlink(obj)
             moved[collection].objects.link(obj)
+    label_outfits(rig, own)
     masks(rig, first, number, own)
     physics(rig, folder, number, renamed)
     return number
+
+
+def label_outfits(rig, own):
+    """The outfits that it already had stay in the Outliner, one collection each, with their name and the same colour."""
+    skin = ready_clothes.extras('outfit_skin')
+    for number, collections in (skin.outfits(rig) if skin else {}).items():
+        for collection in collections:
+            if any(obj in own for obj in collection.objects) and base_name(collection).startswith(f'Outfit {number}'):
+                collection.color_tag = OUTFIT_COLOR
+                if ' · ' not in collection.name:
+                    collection.name = f'Outfit {number} · {skin.outfit_name(rig, number)}'
 
 
 def used_groups(obj):
@@ -593,13 +631,41 @@ def restyle(context, rig, style):
 
 # ---------------------------------------------------------------- dragged from the library
 
-def dropped(full_name):
-    """An outfit of the library is only its picture and the place of its file: it goes on the character where it fell."""
+def dropped(full_name, asset='', source=''):
+    """An outfit of the library goes on the character where it fell. Its clothes are inside, or it is only its picture and the
+    place of its file, and then CharaStudio makes them."""
+    collection = next((item for item in bpy.data.collections if item.name_full == full_name), None)
+    ready = collection is not None and collection.get(ready_clothes.READY) and source
+    mode = collection.get(ready_clothes.MODE, 'MATCH') if ready else ''
     found = drop.out_of_library(full_name, CLOTHES, INSIDE, 'coordinate')
     if found is None:
         return
     context, (path, name, point) = bpy.context, found
-    start(context, path, target(context, point), name)
+    rig = target(context, point)
+    if ready and rig is not None:
+        put_on_ready(bpy.path.abspath(source), asset, mode, path, rig)
+    else:
+        start(context, path, rig, name)
+
+
+def put_on_ready(source, asset, mode, clothes, rig):
+    """Clothes that are in the library in 3D: they are put on here, without CharaStudio."""
+    drop.Work.say(f'{asset}: putting it on {rig.name}…')
+    item = {'batch': Dressing(rig, asset, clothes, {}), 'file': source, 'mode': mode, 'began': drop.time.monotonic(), 'fresh': False}
+
+    def go():
+        try:
+            arrive(bpy.context, item, {'collection': asset})
+        except Exception as error:
+            if not isinstance(error, (ValueError, RuntimeError)):
+                export_cards.traceback.print_exc()
+            drop.Work.say(f'{asset}: {error}', 'ERROR')
+            drop.popup(asset, str(error))
+        drop.redraw()
+    if bpy.app.background:
+        go()
+    else:
+        bpy.app.timers.register(go, first_interval=0.2)         # Blender draws the message first: it stops for some seconds
 
 
 # ---------------------------------------------------------------- the panel
@@ -784,6 +850,103 @@ class KKBRIDGE_OT_dress_cancel(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class Keeping:
+    """A dressed character on its way to the asset library: a Blender apart makes the file, and this one goes on."""
+    now = None
+
+
+def keep_dressed(context, rig, name):
+    """Save it in the library as it is now. ValueError with what to tell the user."""
+    adder = open_scene.add_character_module()
+    top = next((child for child in context.scene.collection.children if rig.name in child.all_objects), None)
+    if adder is None:
+        raise ValueError('enable KKBP')
+    if top is None:
+        raise ValueError('the character has to be inside a collection of its own')
+    if any(obj != rig and obj in characters(context.scene) for obj in top.all_objects):
+        raise ValueError('there is another character in the same collection')
+    if Keeping.now:
+        raise ValueError(f'{Keeping.now["name"]} is still being saved')
+    remember(context, top, adder)
+    for image in bpy.data.images:
+        if image.is_dirty and image.type == 'IMAGE' and not image.packed_file and image.has_data:
+            image.pack()                # painted and not saved: it would be lost
+    work, library = Path(tempfile.mkdtemp(prefix='kkbridge_keep_')), export_cards.library_of(context)
+    bpy.data.libraries.write(str(work / 'character.blend'), {top}, path_remap='ABSOLUTE', fake_user=True, compress=True)
+    meshes = [obj for obj in rig.children_recursive if obj.type == 'MESH']
+    on = next((obj for obj in meshes if obj.get(NAME) and obj.visible_get()), None)
+    item = Keeping.now = {'name': name, 'work': work, 'result': work / 'stored.json', 'library': library}
+    gallery.write_json(work / 'asset.json', {
+        'file': str(work / 'character.blend'), 'collection': top.name, 'rig': rig.name, 'name': name, 'library': str(library),
+        'result': str(item['result']), 'card': rig.get(CARD, ''), 'clothes': on.get(FILE, '') if on else '', 'export': rig.get(drop.IMPORT_DIR, ''),
+        'marks': [export_cards.HERE, drop.TEMPORARY], 'outfits': sorted({obj[NAME] for obj in meshes if obj.get(NAME)}) or ['its own']})
+    with open(work / 'log.txt', 'w', encoding='utf-8') as log:
+        item['process'] = subprocess.Popen([bpy.app.binary_path, '-b', '--factory-startup', '-P', str(export_cards.WORKER), '--', str(work / 'asset.json')],
+                                           stdout=log, stderr=subprocess.STDOUT)
+    bpy.app.timers.register(kept, first_interval=0.5, persistent=True)
+    drop.Work.say(f'{name}: saving it in the library…')
+
+
+def remember(context, top, adder):
+    """Which outfits are on is of the scene, not of the character: it is written in its collections, as KKBP does when it imports."""
+    def walk(layer, inside):
+        for child in layer.children:
+            if inside or child.collection == top:
+                child.collection[adder.CAPA] = [int(child.exclude and child.collection != top), int(child.hide_viewport)]
+            walk(child, inside or child.collection == top)
+    walk(context.view_layer.layer_collection, False)
+    for obj in top.all_objects:
+        if adder.OCULTO in obj:
+            del obj[adder.OCULTO]
+        if context.view_layer.objects.get(obj.name) and obj.hide_get():
+            obj[adder.OCULTO] = True
+
+
+def kept():
+    item = Keeping.now
+    if item['process'].poll() is None and not item['result'].is_file():
+        return 0.5
+    if item['process'].poll() is None:
+        item['process'].wait(export_cards.CLOSING)
+    Keeping.now, answer = None, gallery.read_json(item['result'])
+    if not answer.get('ok'):
+        drop.Work.say(f'{item["name"]} could not be saved: {answer.get("error") or "Blender closed"}. Log: {item["work"] / "log.txt"}', 'ERROR')
+        return None
+    drop.shutil.rmtree(item['work'], ignore_errors=True)
+    export_cards.add_library(bpy.context, item['library'])
+    export_cards.refresh_libraries()
+    drop.Work.say(f'{Path(answer["file"]).stem} is in the library, in Characters.')
+    return None
+
+
+class KKBRIDGE_OT_keep_dressed(bpy.types.Operator):
+    bl_idname = 'kkbridge.keep_dressed'
+    bl_label = 'Save it dressed'
+    bl_description = ('Keeps this character in the asset library as it is now: with these clothes, the hair that came with them and its colours. '
+                      'Later you drag it to any file, without CharaStudio. The one that was there stays')
+    bl_options = {'INTERNAL'}
+
+    name: bpy.props.StringProperty(name='Name', options={'SKIP_SAVE'})
+
+    def invoke(self, context, _event):
+        rig = target(context)
+        if rig is None:
+            return {'CANCELLED'}
+        top = next((child for child in context.scene.collection.children if rig.name in child.all_objects), None)
+        on = next((obj[NAME] for obj in rig.children_recursive if obj.type == 'MESH' and obj.get(NAME) and obj.visible_get()), '')
+        self.name = ', '.join(part for part in (base_name(top) if top else rig.name, on) if part)
+        return context.window_manager.invoke_props_dialog(self, title='Save it in the library', confirm_text='Save')
+
+    def execute(self, context):
+        rig = target(context)
+        try:
+            keep_dressed(context, rig, self.name.strip() or rig.name)
+        except (ValueError, OSError, RuntimeError) as error:
+            self.report({'ERROR'}, str(error))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 def working():
     return bool(Dressing.now or Dressing.waiting
                 or any(isinstance(item.get('batch'), Dressing) for item in [drop.Work.now or {}, *drop.Work.waiting]))
@@ -820,7 +983,12 @@ class KKBRIDGE_PT_clothes(bpy.types.Panel):
                 button.rig, button.number = rig.name, number
         elif hasattr(bpy.types, 'KKBP_MT_outfits'):
             layout.menu('KKBP_MT_outfits', text='Change outfit', icon='MATCLOTH')
+        ready_clothes.draw(layout, rig)
         layout.operator(KKBRIDGE_OT_put_on.bl_idname, icon='ADD')
+        if from_koikatsu(rig):
+            row = layout.row()
+            row.enabled = Keeping.now is None
+            row.operator(KKBRIDGE_OT_keep_dressed.bl_idname, text='Saving…' if Keeping.now else 'Save it dressed', icon='ASSET_MANAGER')
         parts = pieces(rig)
         if parts:
             touched = clicked(context, parts)
@@ -836,4 +1004,4 @@ class KKBRIDGE_PT_clothes(bpy.types.Panel):
         layout.label(text='Or drag one from the library onto it' if context.mode == 'OBJECT' else 'To drag one, go to Object Mode')
 
 
-CLASSES = (KKBRIDGE_OT_card_of, KKBRIDGE_OT_put_on, KKBRIDGE_OT_wear, KKBRIDGE_OT_split, KKBRIDGE_OT_part, KKBRIDGE_OT_dress_cancel, KKBRIDGE_PT_clothes)
+CLASSES = (KKBRIDGE_OT_card_of, KKBRIDGE_OT_put_on, KKBRIDGE_OT_wear, KKBRIDGE_OT_split, KKBRIDGE_OT_part, KKBRIDGE_OT_keep_dressed, KKBRIDGE_OT_dress_cancel, KKBRIDGE_PT_clothes)

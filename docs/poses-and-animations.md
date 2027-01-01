@@ -8,7 +8,9 @@ The poses and animations of **your own** CharaStudio as a library in Blender's A
 
 1. In the [launcher](launcher.md), tick **Poses**, **Animations** or both. **Loops** marks the animations that repeat, so that they go on without a jump.
 2. Choose the character for the pictures and the folders of poses you want.
-3. The launcher opens CharaStudio and asks you which groups of animations you want. It records them, closes CharaStudio and makes the library.
+3. The launcher opens CharaStudio, or uses the one that you have open, and asks you which groups of animations you want. It records them and makes the library. CharaStudio stays open.
+
+If you already have CharaStudio open, its scene has to be empty: the launcher waits until you save yours.
 
 ![The launcher: the character of the pictures with the folders of poses, and the groups of animations](img/launcher-poses.jpg)
 

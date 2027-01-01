@@ -47,6 +47,7 @@ main { position: absolute; inset: 0 0 var(--bar); }
 .logo svg { width: 58%; }
 .brand p { margin-top: 18px; font-size: 22px; font-weight: 700; max-width: 21em; text-shadow: 0 2px 12px rgba(3,15,44,.6); }
 .version { position: absolute; right: 28px; bottom: 20px; font-size: 14px; color: #cfe4ff; }
+.version.log { right: auto; left: 28px; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* folders */
 #folders.screen { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-content: center; grid-auto-rows: min(100%, 440px); }
@@ -96,9 +97,11 @@ button.channel:focus-visible { outline: none; }
 .tick svg { width: 17px; opacity: 0; transform: scale(.4); transition: .18s; }
 [aria-pressed=true] > .tick { background: #fff; border-color: #fff; color: #1670c4; }
 [aria-pressed=true] > .tick svg { opacity: 1; transform: none; }
-.about { min-height: 46px; text-align: center; font-size: 16px; display: grid; place-items: center; }
+.under { display: grid; grid-template-columns: 118px 1fr 118px; align-items: center; gap: 14px; } #parts-all { grid-column: 3; justify-self: end; white-space: nowrap; }
+.about { grid-column: 2; min-height: 46px; text-align: center; font-size: 16px; display: grid; place-items: center; }
 
 /* character */
+#clothes-side .both { flex-wrap: wrap; row-gap: 7px; }
 #character.screen, #people.screen, #clothes.screen { display: grid; grid-template-columns: 1.45fr 1fr; gap: 24px; }
 #character.screen.alone { grid-template-columns: minmax(0, 620px); justify-content: center; align-content: center; }
 .box { padding: 20px 22px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -118,9 +121,14 @@ button.channel:focus-visible { outline: none; }
 .crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: -4px 0 10px; font-size: 14.5px; }
 .crumbs button { padding: 3px 11px; border-radius: 99px; background: rgba(110,167,232,.16); } .crumbs button:hover { background: rgba(62,198,255,.3); } .crumbs button:last-of-type { background: rgba(62,198,255,.26); font-weight: 700; }
 .crumbs .both { margin-left: auto; } .crumbs .both button { background: none; border: 1.5px solid rgba(110,167,232,.5); font-weight: 400; }
+#group-rows.cards { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; margin: 0 -8px; }
+#group-rows :is(.card img, .shade) { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0b2450; color: rgba(110,167,232,.5); } #group-rows .shade svg { width: 30%; aspect-ratio: 1; margin: 0; color: inherit; }
+#group-rows .card .tick { display: grid; top: 6px; right: 6px; width: 25px; height: 25px; background: rgba(4,16,42,.7); } #group-rows .card .tick svg { width: 13px; }
+#group-rows .card[aria-pressed=true] .tick { background: var(--glow); border-color: #fff; color: #04203f; }
+#group-rows .card.dir small { color: #fff; } #group-rows .card.dir span svg { display: inline-block; width: 17px; aspect-ratio: 1; margin: 0 6px 0 0; vertical-align: -3px; }
 .card[aria-pressed=true] { border-color: var(--glow); box-shadow: 0 0 18px rgba(62,198,255,.55); background: #1c62ae; }
 .side { display: flex; flex-direction: column; gap: 18px; min-height: 0; min-width: 0; }
-#people-side { gap: 12px; overflow-y: auto; } #people-side .box { padding: 14px 20px; flex-shrink: 0; } #people-side .rows { flex: none; }
+:is(#people-side, #clothes-side) { gap: 12px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; } :is(#people-side, #clothes-side) .box { padding: 14px 20px; flex-shrink: 0; } #people-side .rows { flex: none; }
 .rows { flex: 1; min-height: 0; margin: 0 -8px; }
 .row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 10px; border-radius: 12px; text-align: left; }
 .row:hover { background: rgba(62,198,255,.13); }
@@ -182,6 +190,10 @@ dialog .search { width: 100%; }
 dialog .rows { height: 320px; flex: none; margin: 0; background: rgba(4,16,42,.45); border-radius: 16px; padding: 8px; }
 #ask-list { margin: 0; padding-left: 20px; max-height: 34vh; overflow: auto; display: grid; gap: 6px; }
 #ask-list:empty { display: none; }
+#drop { position: fixed; inset: 0; z-index: 9; display: none; place-items: center; background: rgba(3,11,30,.78); pointer-events: none; text-align: center; }
+#drop.on { display: grid; }
+#drop div { border: 3px dashed var(--glow); border-radius: 30px; padding: 46px 64px; background: rgba(23,65,128,.72); }
+#drop svg { width: 54px; height: 54px; margin-bottom: 8px; }
 dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
 .row > svg { width: 23px; flex: none; color: var(--glow); }
 
@@ -233,6 +245,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
         <p>Your Koikatsu characters, poses and animations, ready in Blender.</p>
       </div>
       <span class="version" id="version"></span>
+      <button class="version log" id="welcome-log" title="What the launcher did, to send it with a problem">Log</button>
     </div>
   </section>
 
@@ -253,7 +266,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
 
   <section class="screen" id="parts">
     <div class="channels" id="channels"></div>
-    <p class="about" id="about"></p>
+    <div class="under"><p class="about" id="about"></p><button class="pill" id="parts-all"></button></div>
   </section>
 
   <section class="screen" id="people">
@@ -285,8 +298,14 @@ dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
     </article>
     <div class="side" id="clothes-side">
       <article class="panel box">
-        <header style="margin-bottom:10px"><h2>What they are for</h2></header>
-        <p class="soft small">The clothes saved in your game (coordinates). In Blender, drag one onto a character and they wear it. CharaStudio has to be open then, not now.</p>
+        <header style="margin-bottom:10px"><h2>What goes in the library</h2></header>
+        <div class="both" id="clothes-mode"></div>
+        <p class="soft small" id="clothes-text" style="margin-top:9px"></p>
+        <div id="hair-box" style="margin-top:14px">
+          <h3 style="margin:0 0 8px">Hair of the outfit</h3>
+          <div class="both" id="hair-mode"></div>
+          <p class="soft small" id="hair-text" style="margin-top:9px"></p>
+        </div>
       </article>
     </div>
   </section>
@@ -321,6 +340,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
       <h2 id="stage-title"></h2>
       <p class="text soft" id="stage-text" role="status"></p>
       <ul class="notes" id="notes"></ul>
+      <button class="pill slim" id="log" hidden>Open the log</button>
     </article>
     <article class="panel stage picker" id="picker" hidden>
       <header><h2 id="group-title"></h2><input class="search" id="group-search" placeholder="Search" aria-label="Search the list"></header>
@@ -342,6 +362,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
   <button class="round right" id="next"><svg viewBox="0 0 24 24"><use href="#i-right"/></svg><span></span></button>
 </nav>
 
+<div id="drop" aria-hidden="true"><div><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg><h2>Drop them here</h2><p class="soft">Chara cards, outfits, or whole folders with everything mixed</p></div></div>
 <dialog id="chooser">
   <h2 id="chooser-title"></h2>
   <input class="search" id="chooser-path" spellcheck="false" aria-label="Folder">
@@ -349,7 +370,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
   <footer><div class="both" id="chooser-roots" style="margin-right:auto"></div><button class="pill" id="chooser-cancel">Cancel</button><button class="pill on" id="chooser-ok">Choose this folder</button></footer>
 </dialog>
 <dialog id="ask" style="width:min(470px,90vw)">
-  <h2 id="ask-title"></h2><p class="soft" id="ask-text"></p><ul id="ask-list" class="soft"></ul>
+  <h2 id="ask-title"></h2><p class="soft" id="ask-text"></p><ul id="ask-list" class="soft scroll"></ul>
   <footer><button class="pill" id="ask-no"></button><button class="pill on" id="ask-yes"></button></footer>
 </dialog>
 
@@ -361,7 +382,7 @@ const TILES = [
   { id: "kkbp", name: "KKBP Plus", about: "Brings your characters to Blender with their materials, faces, physics and sliders." },
   { id: "kkbridge", name: "KKBridge", about: "Whole CharaStudio scenes in Blender: characters, movement, scenery, lights and camera. Brings KKBP Plus too." },
   { id: "characters", name: "Characters", about: "Your chara cards in Blender's library, chosen by their picture: ready to use, with the outfits you want, or only the cards. Brings KKBP Plus and KKBridge too." },
-  { id: "outfits", name: "Outfits", about: "The clothes saved in your Koikatsu (coordinates), chosen by their picture, in Blender's library. Drag one onto a character, with CharaStudio open, and they wear it. It also works on characters of other games." },
+  { id: "outfits", name: "Outfits", about: "The clothes saved in your Koikatsu (coordinates), chosen by their picture, in Blender's library. CharaStudio makes them in 3D once. Then drag one onto a character and they wear it in seconds, without CharaStudio. It also works on characters of other games." },
   { id: "poses", name: "Poses", about: "The poses saved in your CharaStudio, as assets in Blender with a picture of each one." },
   { id: "animations", name: "Animations", about: "The animations of your own game, as assets in Blender. You choose which ones later." },
   { id: "loops", name: "Loops", needs: "animations", about: "Animations that repeat are marked, so they go on without a jump. Needs Animations." },
@@ -375,10 +396,9 @@ const TILES = [
 ];
 const LIBRARY = ["characters", "outfits", "poses", "animations", "loops", "maps"];     // made from the user's game, not downloaded
 const OUTFITS = ["School uniform", "Going home", "Gym clothes", "Swimsuit", "Club", "Casual", "Pajamas"];     // of Koikatsu, in order
-const FIRST = ["kkbp", "poses", "animations", "loops"];        // ticked from the beginning
 let PARTS = TILES;
-const S = { step: "welcome", start: null, game: "", gameInfo: null, blender: "", blenders: [], ticked: new Set(), cards: [], cardsOf: "", card: "", people: new Set(), shelf: "ready", clothes: [], clothesOf: "", wear: new Set(), at: {}, mode: "card", outfits: new Set([0]),
-            poses: new Set(), library: "", studio: "", work: null, groups: null, groupTicks: new Set(), found: null, touched: false };
+const S = { step: "welcome", start: null, game: "", gameInfo: null, blender: "", blenders: [], ticked: new Set(), cards: [], cardsOf: "", card: "", people: new Set(), shelf: "ready", clothesShelf: "ready", hair: "MATCH", clothes: [], clothesOf: "", wear: new Set(), at: {}, mode: "card", outfits: new Set([0]),
+            poses: new Set(), library: "", studio: "", work: null, groups: null, groupTicks: new Set(), found: null, dropped: { people: new Set(), clothes: new Set() }, open: {} };
 
 async function post(path, data = {}) {
   let answer;
@@ -442,7 +462,7 @@ function blocked() {
     if (!S.people.size) return "Tick at least one character";
     if (S.shelf === "ready" && S.mode === "choose" && !S.outfits.size) return "Tick an outfit";
   }
-  if (S.step === "clothes" && !S.wear.size) return S.clothes.length && S.clothes.every(c => c.there) ? "All of them are already in Blender" : "Tick at least one outfit";
+  if (S.step === "clothes" && !S.wear.size) return S.clothes.length && S.clothes.every(inBlender) ? "All of them are already in Blender" : "Tick at least one outfit";
   if (S.step === "character") {
     if (wantsCard() && !S.card) return "Choose a character";
     if (S.ticked.has("poses") && !S.poses.size) return "Tick a pose folder";
@@ -456,11 +476,18 @@ function hint() {
     if (!S.found?.ready) return `Looking at what you already have ${S.found?.progress ?? ""}`;
     return download() ? "Download: " + megabytes(download()) : "Nothing to download";
   }
-  if (S.step === "clothes") return `${many(S.wear.size, "outfit")} · a few seconds, without CharaStudio`;
+  if (S.step === "clothes" && S.clothesShelf === "ready") {       // measured with two outfits
+    const n = S.wear.size;
+    return `${many(n, "outfit")} · around ${many(n * 2 + (S.open.studio ? 0 : 3), "minute")} and ${n * 25} MB of disk`;
+  }
+  if (S.step === "clothes") {       // measured: 184 in 7 seconds and 27 MB, and Blender takes a few to open
+    const n = S.wear.size;
+    return `${many(n, "outfit")} · around ${Math.ceil((8 + n * .02) / 5) * 5} seconds and ${Math.max(1, Math.round(n * .15))} MB of disk, without CharaStudio`;
+  }
   if (S.step === "people" && S.shelf === "cards") return `${many(S.people.size, "card")} · ${S.people.size < 600 ? "less than a minute" : `around ${many(Math.ceil(S.people.size / 600), "minute")}`}, without CharaStudio`;
   if (S.step === "people") {        // measured: about 2 minutes and 80 MB each one, and CharaStudio takes a few to open
     const n = S.people.size, size = n * (50 + 30 * (outfitsToGo()?.length ?? 1));
-    return `${many(n, "character")} · around ${many(n * 2 + 3, "minute")} and ${size < 1000 ? size + " MB" : (size / 1000).toFixed(1) + " GB"} of disk`;
+    return `${many(n, "character")} · around ${many(n * 2 + (S.open.studio ? 0 : 3), "minute")} and ${size < 1000 ? size + " MB" : (size / 1000).toFixed(1) + " GB"} of disk`;
   }
   if (S.step === "character") return !wantsCard() ? "You choose the maps when CharaStudio is open" : `${S.cards.find(c => c.path === S.card)?.name ?? "This character"} will be in the picture of each asset`;
   return "";
@@ -486,7 +513,6 @@ async function look() {
   if (S.found?.parts && mine === looking) {
     for (const p of S.gameInfo.poses) p.missing = S.found.poses[p.key] ?? p.count;
     S.poses = new Set(S.gameInfo.poses.filter(p => p.missing).map(p => p.key));
-    if (!S.touched) S.ticked = new Set(PARTS.map(p => p.id).filter(id => FIRST.includes(id) ? lacks(id) : id !== "mcp" && outdated(id)));
     for (const id of ["poses", "outfits"]) if (!lacks(id)) S.ticked.delete(id);
     drawPoses();
     drawParts();
@@ -502,10 +528,6 @@ function lacks(id) {      // whether there is something to do for a box
   if (id === "animations" || id === "loops") return S.found.animations?.missing !== 0;
   if (id === "maps") return S.found.maps?.missing !== 0;
   return S.start.downloads.some(d => d.for[0] === id && !there(d.id));
-}
-function outdated(id) {   // it is all there, and some of it is from another version
-  const states = S.start.downloads.filter(d => d.for[0] === id).map(d => S.found.parts[d.id]);
-  return states.every(Boolean) && states.includes("old");
 }
 function status(id) {     // [what the box says, whether it is all there]
   const size = megabytes(S.start.downloads.filter(d => d.for[0] === id).reduce((sum, d) => sum + d.size, 0)), number = n => n.toLocaleString("en");
@@ -530,13 +552,15 @@ function show(step) {
   document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === step));
   if (["character", "people", "clothes"].includes(step)) loadCards();
   else pictures(false);
+  if (S.gameInfo?.ok) drawStudio();
+  lookOpen();
   refresh();
 }
 function button(id, text, enabled, visible = true) {
   $(id).hidden = !visible;
   $(id).disabled = !enabled;
   $(id).querySelector("span").textContent = text;
-  $(id).querySelector("use").setAttribute("href", "#i-" + ({ Stop: "close", Finish: "check", Back: "left" }[text] ?? "right"));
+  $(id).querySelector("use").setAttribute("href", "#i-" + ({ Stop: "close", Finish: "check", Close: "close", Back: "left", "Make more": "plus" }[text] ?? "right"));
 }
 function refresh() {
   const all = steps(), at = all.indexOf(S.step), welcome = S.step === "welcome";
@@ -551,17 +575,19 @@ function refresh() {
   $("hint").textContent = welcome ? "" : reason || hint();
   $("hint").style.color = reason ? "var(--warn)" : "";
 }
+for (const id of ["log", "welcome-log"]) $(id).onclick = () => post("log").catch(error => ask("The log could not be opened", error.message, "Close", "Try again", () => $(id).click()));
 $("go").onclick = () => S.start ? show("folders") : begin();
 $("quit").onclick = () => post("quit").catch(() => {});
 $("back").onclick = () => {
   if (S.step === "install" && working()) return ask("Stop the installation?", "What is already installed stays.", "Keep installing", "Stop", () => post("cancel"));
+  if (S.step === "install" && S.work?.finished) return post("quit").catch(() => {});
   const all = steps();
   show(all[all.indexOf(S.step) - 1]);
 };
 $("next").onclick = () => {
   if (S.step === "install") {
     if (S.groups) return sendGroups();
-    return S.work?.finished ? post("quit").catch(() => {}) : install();
+    return !S.work?.finished ? install() : madeAssets() ? more() : post("quit").catch(() => {});
   }
   const all = steps(), next = all[all.indexOf(S.step) + 1];
   next === "install" ? install(false) : show(next);
@@ -655,7 +681,6 @@ function drawParts() {
     tile.append(tick(), icon(part.id, 64, "art"), el("b", "", part.name), el("small"));
     tile.onclick = () => {
       if (tile.getAttribute("aria-disabled") === "true") return;
-      S.touched = true;
       S.ticked.has(part.id) ? S.ticked.delete(part.id) : S.ticked.add(part.id);
       for (const p of PARTS) if (p.needs && !S.ticked.has(p.needs)) S.ticked.delete(p.id);
       paintParts();
@@ -669,9 +694,10 @@ function drawParts() {
   $("channels").classList.toggle("many", lots);
   $("channels").style.gridTemplateRows = tiles.length > 12 ? "repeat(4, minmax(0, 1fr))" : "";
   $("channels").replaceChildren(...tiles, ...empty);
-  $("about").textContent = PARTS[0].about;
+  $("about").textContent = "Tick what you want. Or drop your cards on this window: chara cards, outfits or whole folders.";
   paintParts();
 }
+const free = () => PARTS.filter(part => !(["poses", "outfits"].includes(part.id) && !lacks(part.id)));      // the others are in Blender already, whole
 function paintParts() {
   PARTS.forEach((part, i) => {
     const tile = $("channels").children[i], [text, all] = status(part.id);
@@ -680,10 +706,17 @@ function paintParts() {
     tile.querySelector("small").textContent = text;
     tile.querySelector("small").className = all && !S.ticked.has(part.id) ? "good" : "";
   });
+  const all = free().every(part => S.ticked.has(part.id));
+  $("parts-all").textContent = all ? "Select none" : "Select all";
+  $("parts-all").onclick = () => {
+    S.ticked = new Set(all ? [] : free().map(part => part.id));
+    paintParts();
+    refresh();
+  };
 }
 function about(part) {
   if (part.id === "poses" && !lacks("poses")) return "Every pose of your CharaStudio is already in Blender. To make one again, delete it from the library first.";
-  if (part.id === "outfits" && !lacks("outfits") && S.found.outfits.count) return "Every outfit of your game is already in Blender. Drag one onto a character, with CharaStudio open, and they wear it.";
+  if (part.id === "outfits" && !lacks("outfits") && S.found.outfits.count) return "Every outfit of your game is already in Blender. Drag one onto a character and they wear it.";
   if ((part.id === "animations" || part.id === "maps") && S.found?.[part.id]) return (part.id === "maps" ? "The maps of your own game, to put behind any character. For a whole scene as you made it, use KKBridge. " : "") + "Only the ones Blender does not have are made. The count is from the last time: tick it if you have added mods since then.";
   return part.about;
 }
@@ -699,10 +732,11 @@ function pictures(on) {     // the ones that have not arrived must not make the 
 const GALLERIES = {
   people: { box: "people-cards", crumbs: "people-crumbs", search: "people-search", items: () => S.cards, picture: "card", on: c => S.people.has(c.path), click: c => flip(S.people, c.path), many: true, none: "This Koikatsu has no chara cards yet. Save one in the game and come back." },
   card: { box: "cards", crumbs: "card-crumbs", search: "card-search", items: () => S.cards, picture: "card", on: c => S.card === c.path, click: c => { S.card = c.path; }, none: "This Koikatsu has no chara cards yet. Save one in the game and come back." },
-  clothes: { box: "clothes-cards", crumbs: "clothes-crumbs", search: "clothes-search", items: () => S.clothes, picture: "outfit", on: c => S.wear.has(c.path), click: c => flip(S.wear, c.path), many: true, off: c => c.there, none: "This Koikatsu has no outfits saved. Save one in the character maker and come back." } };
+  clothes: { box: "clothes-cards", crumbs: "clothes-crumbs", search: "clothes-search", items: () => S.clothes, picture: "outfit", on: c => S.wear.has(c.path), click: c => flip(S.wear, c.path), many: true, off: c => inBlender(c), none: "This Koikatsu has no outfits saved. Save one in the character maker and come back." } };
 const MOST = 400;       // pictures at once: the rest are in their folders, or with the search
 const flip = (set, value) => set.has(value) ? set.delete(value) : set.add(value);
-const under = (item, dir) => !dir || item.folder === dir || item.folder.startsWith(dir + "/");
+const DROPPED = "What you dropped";       // a folder that only exists here
+const under = (item, dir, kind) => dir === DROPPED ? S.dropped[kind].has(item.path) : !dir || item.folder === dir || item.folder.startsWith(dir + "/");
 const marked = (kind, items) => items.filter(c => !GALLERIES[kind].off?.(c));
 
 function crumbs(id, dir, go, more = []) {
@@ -714,18 +748,19 @@ function crumbs(id, dir, go, more = []) {
   $(id).replaceChildren(...row, ...more);
 }
 function gallery(kind) {
-  const g = GALLERIES[kind], items = g.items(), dir = S.at[kind] ?? "", text = $(g.search).value.trim().toLowerCase(), inside = items.filter(c => under(c, dir));
+  const g = GALLERIES[kind], items = g.items(), dir = S.at[kind] ?? "", text = $(g.search).value.trim().toLowerCase(), inside = items.filter(c => under(c, dir, kind)), flat = !!text || dir === DROPPED;
   const open = to => { S.at[kind] = to; $(g.search).value = ""; gallery(kind); $(g.box).scrollTop = 0; };
-  const here = text ? inside.filter(c => c.name.toLowerCase().includes(text)) : inside.filter(c => c.folder === dir), dirs = new Map();
-  if (!text) for (const c of inside) if (c.folder !== dir) {
+  const here = text ? inside.filter(c => c.name.toLowerCase().includes(text)) : flat ? inside : inside.filter(c => c.folder === dir), dirs = new Map();
+  if (!flat) for (const c of inside) if (c.folder !== dir) {
     const name = c.folder.slice(dir ? dir.length + 1 : 0).split("/")[0];
     dirs.set(name, (dirs.get(name) ?? 0) + 1);
   }
+  if (!text && !dir && S.dropped[kind]?.size) dirs.set(DROPPED, S.dropped[kind].size);
   const ticks = (name, title, act) => { const b = el("button", "", name); b.title = title; b.onclick = () => { act(); gallery(kind); refresh(); }; return b; };
   const both = el("div", "both"), set = kind === "people" ? S.people : S.wear, seen = marked(kind, text ? here : inside);
   if (g.many && items.length) both.append(ticks("All", "Tick all of these, with the ones of the folders inside", () => seen.forEach(c => set.add(c.path))), ticks("None", "Untick all of these", () => seen.forEach(c => set.delete(c.path))));
   crumbs(g.crumbs, dir, open, [both]);
-  $(g.box).replaceChildren(...[...dirs].sort(([a], [b]) => a.localeCompare(b)).map(([name, count]) => {
+  $(g.box).replaceChildren(...[...dirs].sort(([a], [b]) => (b === DROPPED) - (a === DROPPED) || a.localeCompare(b)).map(([name, count]) => {
     const b = el("button", "card dir");
     b.append(icon("folder"), el("span", "", name), el("small", "", count.toLocaleString("en")));
     b.title = name;
@@ -738,7 +773,8 @@ function gallery(kind) {
     img.dataset.src = `/${g.picture}?i=${card.i}&k=${KEY}`;
     b.append(img, el("span", "", card.name));
     if (g.many) b.append(tick());
-    if (card.there) b.append(el("small", "", "In Blender"));
+    if (g.off && card.there) b.append(el("small", "", g.off(card) ? "In Blender" : "Only its card"));
+    else if (card.there) b.append(el("small", "", "In Blender"));
     b.title = card.name;
     b.disabled = !!g.off?.(card);
     b.setAttribute("aria-pressed", g.on(card));
@@ -756,6 +792,19 @@ function gallery(kind) {
 }
 for (const [kind, g] of Object.entries(GALLERIES)) $(g.search).oninput = () => gallery(kind);
 
+async function readCards() {
+  if (S.cardsOf === S.game + S.library) return;
+  S.cards = await post("cards", { path: S.game, library: S.library });
+  S.cardsOf = S.game + S.library;
+  if (!S.cards.some(c => c.path === S.card)) S.card = "";
+  S.people = new Set([...S.people].filter(path => S.cards.some(c => c.path === path)));
+}
+async function readClothes() {
+  if (S.clothesOf === S.game + S.library) return;
+  S.clothes = await post("outfits", { path: S.game, library: S.library });
+  S.clothesOf = S.game + S.library;
+  S.wear = new Set([...S.wear].filter(path => S.clothes.some(c => c.path === path && !inBlender(c))));
+}
 async function loadCards() {
   $("pose-box").hidden = !S.ticked.has("poses");
   $("card-box").hidden = !wantsCard();
@@ -765,22 +814,13 @@ async function loadCards() {
   drawOutfits();
   pictures(false);
   if (S.step === "clothes") {
-    if (S.clothesOf !== S.game + S.library) {
-      $("clothes-cards").replaceChildren(el("p", "soft", "Looking for your outfits"));
-      S.clothes = await post("outfits", { path: S.game, library: S.library });
-      S.clothesOf = S.game + S.library;
-      S.wear = new Set(S.clothes.filter(c => !c.there).map(c => c.path));
-    }
+    if (S.clothesOf !== S.game + S.library) $("clothes-cards").replaceChildren(el("p", "soft", "Looking for your outfits"));
+    await readClothes();
     gallery("clothes");
     return refresh();
   }
-  if (S.cardsOf !== S.game + S.library) {
-    for (const kind of ["people", "card"]) $(GALLERIES[kind].box).replaceChildren(el("p", "soft", "Looking for your characters"));
-    S.cards = await post("cards", { path: S.game, library: S.library });
-    S.cardsOf = S.game + S.library;
-    if (!S.cards.some(c => c.path === S.card)) S.card = "";
-    S.people = new Set([...S.people].filter(path => S.cards.some(c => c.path === path)));
-  }
+  if (S.cardsOf !== S.game + S.library) for (const kind of ["people", "card"]) $(GALLERIES[kind].box).replaceChildren(el("p", "soft", "Looking for your characters"));
+  await readCards();
   if (S.step === "character" && wantsCard()) gallery("card");
   if (S.step === "people") gallery("people");
   refresh();
@@ -794,8 +834,27 @@ function drawShelf() {
   $("shelf-text").textContent = S.shelf === "ready" ? "CharaStudio makes them now, 2 minutes each. Later you drag one and it is there in seconds."
     : "Your chara folder inside Blender, in moments. CharaStudio makes a character when you drag its card to a scene.";
   $("outfit-box").hidden = S.shelf !== "ready";
-  $("studio-box").hidden = S.start.windows || !(S.step === "character" ? wantsStudio() : S.step === "people" && S.shelf === "ready");
+  choices("clothes-mode", [["ready", "The clothes, in 3D"], ["cards", "Only their cards"]], S.clothesShelf, value => {
+    S.clothesShelf = value;
+    for (const c of S.clothes) if (inBlender(c)) S.wear.delete(c.path);
+    drawShelf();
+    gallery("clothes");
+  });
+  $("clothes-text").textContent = S.clothesShelf === "ready" ? "CharaStudio makes them now, 2 minutes each. Later a character wears one in seconds, without CharaStudio."
+    : "Ready in moments. CharaStudio has to be open when you drag one onto a character.";
+  $("hair-box").hidden = S.clothesShelf !== "ready";
+  choices("hair-mode", [["MATCH", "Like the character"], ["OWN", "Original"]], S.hair, value => { S.hair = value; drawShelf(); });
+  $("hair-text").textContent = (S.hair === "MATCH" ? "In the colours of whoever wears it." : "In its own colours.") + " You can change it later in Blender.";
+  $("studio-box").hidden = S.start.windows || !(S.step === "character" ? wantsStudio() : S.step === "people" ? S.shelf === "ready" : S.step === "clothes" && S.clothesShelf === "ready");
 }
+function choices(box, list, now, choose) {
+  $(box).replaceChildren(...list.map(([value, text]) => {
+    const pill = el("button", "pill slim" + (now === value ? " on" : ""), text);
+    pill.onclick = () => { choose(value); refresh(); };
+    return pill;
+  }));
+}
+const inBlender = c => S.clothesShelf === "ready" ? c.ready : c.there;      // an outfit that was only a card can be made in 3D
 const outfitsToGo = () => ({ card: null, all: OUTFITS.map((_name, slot) => slot), choose: [...S.outfits].sort() })[S.mode];     // null: the one on the card
 function drawOutfits() {
   $("outfit-mode").replaceChildren(...[["card", "The one they wear"], ["all", "All"], ["choose", "Choose"]].map(([value, text]) => {
@@ -838,6 +897,13 @@ $("poses-none").onclick = () => { S.poses = new Set(); drawPoses(); refresh(); }
 $("library-change").onclick = () => choose("Folder of the library", S.library, path => { S.cardsOf = S.clothesOf = ""; S.library = $("library-path").textContent = $("library-path").title = path; look(); loadCards(); });
 
 function drawStudio() {
+  if (S.open.studio) {
+    const pill = el("button", "pill slim on", "It is already open");
+    pill.onclick = () => lookOpen();
+    $("studio-choices").replaceChildren(pill);
+    $("studio-text").textContent = "The launcher uses the one that you have open, and leaves it open." + (wantsStudio() ? " Its scene has to be empty." : "");
+    return;
+  }
   const found = S.gameInfo.studio_command, choices = found ? [[found, "Open it for me"], ["", "I will open it"]] : [["", "I will open it"]];
   $("studio-choices").replaceChildren(...choices.map(([command, text]) => {
     const pill = el("button", "pill slim" + (S.studio === command ? " on" : ""), text);
@@ -845,6 +911,18 @@ function drawStudio() {
     return pill;
   }));
   $("studio-text").textContent = S.studio ? "With Lutris, where your game was found." : "The launcher waits until you open CharaStudio the way you always do.";
+}
+
+let watching = 0;
+async function lookOpen() {     // CharaStudio can be opened or closed while the page is there
+  clearTimeout(watching);
+  if (!["people", "clothes", "character"].includes(S.step)) return;
+  try {
+    const open = await post("open"), changed = open.studio !== S.open.studio;
+    S.open = open;
+    if (changed) { drawStudio(); refresh(); }
+  } catch { /* the next time */ }
+  watching = setTimeout(lookOpen, 2000);
 }
 
 /* ---------------------------------------------------------------- the work */
@@ -858,12 +936,21 @@ async function install(update = S.updating) {
   S.groupTicks = new Set();
   show("install");
   try {
-    await post("install", { game: S.game, blender: S.blender, parts: S.updating ? [] : [...S.ticked], update: S.updating, card: S.card, characters: [...S.people], shelf: S.shelf, clothes: [...S.wear], outfits: outfitsToGo(), poses: [...S.poses], library: S.library, studio_command: S.studio });
+    await post("install", { game: S.game, blender: S.blender, parts: S.updating ? [] : [...S.ticked], update: S.updating, card: S.card, characters: [...S.people], shelf: S.shelf, clothes: [...S.wear], clothes_shelf: S.clothesShelf, hair: S.hair, outfits: outfitsToGo(), poses: [...S.poses], library: S.library, studio_command: S.studio });
   } catch (error) {
     S.work.error = error.message;
     refreshWork();
   }
   follow();
+}
+const madeAssets = () => !S.updating && LIBRARY.some(id => S.ticked.has(id));
+function more() {       // back to the boxes, with what there is now
+  S.work = null;
+  S.people.clear();
+  S.wear.clear();
+  S.ticked = new Set([...S.ticked].filter(id => LIBRARY.includes(id)));
+  show("parts");
+  look();
 }
 function follow() {
   clearTimeout(timer);
@@ -877,9 +964,9 @@ function follow() {
 }
 function whereItIs() {
   if (S.updating) return "Open Blender or CharaStudio again to use the new versions.";
-  if (wantsPeople()) return "In Blender, open an Asset Browser, choose the library KKBP Plus and drag a character to your scene." + (S.shelf === "cards" ? " CharaStudio has to be open." : "");
-  if (S.ticked.has("outfits") && !wantsStudio()) return "In Blender, open an Asset Browser and choose the library KKBP Plus. With CharaStudio open, drag an outfit onto a character.";
-  if (S.ticked.has("maps") && !wantsCard()) return "In Blender, open an Asset Browser and choose the library KKBP Plus: drag a map to your scene, and press Alt G to put it in its place.";
+  if (wantsPeople()) return "In Blender, open an Asset Browser, choose the library KKBP Plus and double-click a character: they come to the 3D cursor. Or drag them where you want." + (S.shelf === "cards" ? " CharaStudio has to be open." : "");
+  if (S.ticked.has("outfits") && !wantsStudio()) return "In Blender, open an Asset Browser and choose the library KKBP Plus. " + (S.clothesShelf === "ready" ? "Drag an outfit onto a character, or select the character and double-click the outfit." : "With CharaStudio open, drag an outfit onto a character.");
+  if (S.ticked.has("maps") && !wantsCard()) return "In Blender, open an Asset Browser and choose the library KKBP Plus and double-click a map: it comes to its place.";
   if (S.ticked.has("kkbp") || wantsStudio()) return "Open Blender and press N in the 3D view: KKBP is one of the tabs.";
   if (S.start.downloads.some(d => d.where === "blender" && S.ticked.has(d.for[0]))) return "Open Blender and press N in the 3D view: each one has its own tab.";
   return "Open CharaStudio to use it.";
@@ -906,25 +993,48 @@ function refreshWork() {
   $("stage-title").textContent = work.finished ? "Everything is ready" : work.error ? (work.error === "Cancelled" ? "Stopped" : "It could not finish") : now?.name ?? "Starting";
   $("stage-text").textContent = work.error ? (work.error === "Cancelled" ? "What was already installed stays." : work.error) : work.finished ? whereItIs() : now?.text ?? "";
   $("notes").replaceChildren(...(work.finished ? work.notes : []).map(n => { const li = el("li", "state good"); li.textContent = n; return li; }));
+  if (S.groups && S.choosing === "maps") mapPictures();
+  $("log").hidden = !work.error || work.error === "Cancelled";
   if (S.step !== "install") return;
   $("title").textContent = S.groups ? `Choose the ${S.choosing}` : work.finished ? "Done" : work.error ? "Stopped" : "Installing";
   $("hint").style.color = "";
-  $("hint").textContent = S.groups ? `${S.groups.reduce((sum, g) => sum + g.count - g.missing, 0).toLocaleString("en")} are already in Blender` : working() ? "You can use the computer meanwhile" : "";
-  button("back", working() ? "Stop" : "Back", true, !work.finished);
+  $("hint").textContent = S.groups ? S.estimate : working() ? "You can use the computer meanwhile" : "";
+  button("back", working() ? "Stop" : work.finished ? "Close" : "Back", true, !work.finished || madeAssets());
   if (S.groups) button("next", "Continue", S.groupTicks.size > 0);
-  else button("next", work.finished ? "Finish" : "Try again", true, !working());
+  else button("next", work.finished ? madeAssets() ? "Make more" : "Finish" : "Try again", true, !working());
 }
 function countGroups() {
   const total = S.groups.filter(g => S.groupTicks.has(g.key)).reduce((sum, g) => sum + g.missing, 0), maps = S.choosing === "maps", minutes = Math.ceil(total * (maps ? 25 : .16) / 60) + 1;
-  $("group-count").textContent = total ? `${many(total, maps ? "new map" : "new animation")} · around ${minutes < 90 ? many(minutes, "minute") : many(Math.round(minutes / 60), "hour")}${maps ? ` and ${total < 17 ? total * 60 + " MB" : (total * .06).toFixed(1) + " GB"} of disk` : ""}` : "Nothing ticked yet";
+  S.estimate = total ? `${many(total, maps ? "new map" : "new animation")} · around ${minutes < 90 ? many(minutes, "minute") : many(Math.round(minutes / 60), "hour")}${maps ? ` and ${total < 17 ? total * 60 + " MB" : (total * .06).toFixed(1) + " GB"} of disk` : ""}` : "Tick what you want";
+  $("group-count").textContent = `${S.groups.reduce((sum, g) => sum + g.count - g.missing, 0).toLocaleString("en")} are already in Blender`;
+  $("hint").textContent = S.estimate;
   $("next").disabled = !total;
 }
-/* The game has no pictures of its maps nor of its animations: they are names. The maps, that are hundreds, go in folders:
+/* The maps come with the picture that the game or their mod has of them; the animations are only names. The maps, that are hundreds, go in folders:
    the ones of the game, and the ones of mods by the name in brackets that their authors write in front. */
 const mapFolder = g => +g.key < 1e6 ? "Maps of the game" : /^\[([^\]]+)\]/.exec(g.name)?.[1] ?? "Other mods";
 function shownGroups() {
   const text = $("group-search").value.trim().toLowerCase(), dir = S.at.maps ?? "";
   return S.groups.filter(g => (!dir || S.choosing !== "maps" || mapFolder(g) === dir) && g.name.toLowerCase().includes(text));
+}
+function mapCard(name, key) {        // key: of the map whose picture it has, or of the maps of a folder
+  const b = el("button", "card"), shade = el("div", "shade"), text = el("span", "", name);
+  shade.append(icon("maps", 64));
+  shade.dataset.maps = [key].flat().join(" ");
+  b.append(shade, text);
+  b.title = name;
+  return b;
+}
+function mapPictures() {              // puts the ones that have arrived
+  const have = new Set(S.work?.pictures ?? []);
+  for (const shade of document.querySelectorAll("#group-rows .shade")) {
+    const key = shade.dataset.maps.split(" ").find(k => have.has(k));
+    if (!key) continue;
+    const img = el("img");
+    img.alt = "";
+    img.src = `/map?i=${key}&k=${KEY}`;
+    shade.replaceWith(img);
+  }
 }
 function drawGroups() {
   const maps = S.choosing === "maps", dir = S.at.maps ?? "", folders = maps && !dir && !$("group-search").value.trim(), open = to => { S.at.maps = to; $("group-search").value = ""; drawGroups(); $("group-rows").scrollTop = 0; };
@@ -935,12 +1045,25 @@ function drawGroups() {
     const names = new Map();
     for (const g of S.groups) names.set(mapFolder(g), [...(names.get(mapFolder(g)) ?? []), g]);
     $("group-rows").replaceChildren(...[...names].sort(([a], [b]) => (b === "Maps of the game") - (a === "Maps of the game") || (a === "Other mods") - (b === "Other mods") || a.localeCompare(b)).map(([name, list]) => {
-      const row = el("button", "row"), ticked = list.filter(g => S.groupTicks.has(g.key)).length;
-      row.append(icon("folder"), el("span", "name", name), el("span", ticked ? "good small" : "soft small", ticked ? `${ticked} of ${list.length}` : list.length));
+      const row = mapCard(name, list.map(g => g.key)), ticked = list.filter(g => S.groupTicks.has(g.key)).length;
+      row.classList.add("dir");
+      row.querySelector("span").prepend(icon("folder"));
+      row.append(el("small", "", ticked ? `${ticked} of ${list.length}` : list.length));
       row.onclick = () => open(name);
       return row;
     }));
-  } else rows($("group-rows"), shownGroups(), S.groupTicks, countGroups);
+  } else if (maps) $("group-rows").replaceChildren(...shownGroups().map(g => {
+    const b = mapCard(g.name, g.key);
+    b.append(tick());
+    if (!g.missing) b.append(el("small", "", "In Blender"));
+    b.disabled = !g.missing;
+    b.setAttribute("aria-pressed", S.groupTicks.has(g.key));
+    b.onclick = () => { flip(S.groupTicks, g.key); b.setAttribute("aria-pressed", S.groupTicks.has(g.key)); countGroups(); };
+    return b;
+  }));
+  else rows($("group-rows"), shownGroups(), S.groupTicks, countGroups);
+  $("group-rows").className = maps ? "cards scroll" : "rows scroll";
+  if (maps) mapPictures();
   countGroups();
 }
 $("group-search").oninput = drawGroups;
@@ -951,17 +1074,128 @@ async function sendGroups() {
   $("next").disabled = true;
 }
 
+/* ---------------------------------------------------------------- cards dropped on the window */
+const KINDS = {       // [one, many, why it is left out]
+  character: ["chara card", "chara cards"], sunshine: ["chara card of Koikatsu Sunshine", "chara cards of Koikatsu Sunshine"], outfit: ["outfit", "outfits"],
+  scene: ["scene", "scenes", ", which go with EXPORT ALL in CharaStudio"],
+  other: ["card of another game", "cards of another game", ""],
+  picture: ["picture without a card inside", "pictures without a card inside", ""],
+  file: ["file of another kind", "files of another kind", ""] };
+const canDrop = () => !$("ask").open && !$("chooser").open && !working();
+
+async function filesIn(entry) {        // all the files of a folder, with the ones of the folders inside
+  if (entry.isFile) return [await new Promise((good, bad) => entry.file(good, bad))];
+  const reader = entry.createReader(), found = [];
+  for (let some; (some = await new Promise((good, bad) => reader.readEntries(good, bad))).length;) found.push(...some);
+  const all = [];
+  for (const inside of found) all.push(...await filesIn(inside));
+  return all;
+}
+async function markOf(file) {          // what comes after the picture, without reading all of it
+  let from = 0, bytes = new Uint8Array(await file.slice(0, 1 << 19).arrayBuffer());
+  const read = async (at, size) => {
+    if (at + size > from + bytes.length && from + bytes.length < file.size) { from = at; bytes = new Uint8Array(await file.slice(at, at + (1 << 19)).arrayBuffer()); }
+    return bytes.subarray(at - from, at - from + size);
+  };
+  for (let at = 8; at + 8 <= file.size;) {
+    const head = await read(at, 8), size = new DataView(head.buffer, head.byteOffset, 8).getUint32(0);
+    at += size + 12;
+    if (String.fromCharCode(...head.subarray(4)) === "IEND") return String.fromCharCode(...await read(at, 96));
+  }
+  return "";
+}
+async function each(items, work) {     // eight at a time
+  const list = items.entries();
+  await Promise.all(Array.from({ length: 8 }, async () => { for (const [i, item] of list) await work(item, i); }));
+}
+function waiting(title, text) {
+  ask(title, text, "", "", () => {});
+  $("ask-no").hidden = $("ask-yes").hidden = true;
+}
+async function dropped(entries) {
+  const game = S.game;
+  if (!S.gameInfo?.ok) return ask("First, your Koikatsu", "Choose the folder of your game, and drop them again.", "Close", "Choose it", () => show("folders"));
+  waiting("Looking at what you dropped", "One moment");
+  try {
+    const all = (await Promise.all(entries.map(filesIn))).flat(), pngs = all.filter(f => /\.png$/i.test(f.name)), marks = [];
+    let seen = 0;
+    await each(pngs, async (file, i) => {
+      marks[i] = await markOf(file);
+      if (!(++seen % 25)) $("ask-text").textContent = `${seen.toLocaleString("en")} of ${pngs.length.toLocaleString("en")}`;
+    });
+    const kinds = await post("dropped", { game, marks }), groups = Object.fromEntries(Object.keys(KINDS).map(kind => [kind, pngs.filter((_, i) => kinds[i] === kind)]));
+    groups.file = all.filter(f => !pngs.includes(f));
+    const use = Object.keys(KINDS).filter(kind => KINDS[kind].length === 2 && groups[kind].length), good = use.flatMap(kind => groups[kind]), line = kind => `${groups[kind].length.toLocaleString("en")} ${KINDS[kind][groups[kind].length === 1 ? 0 : 1]}`;
+    const lines = Object.keys(KINDS).filter(kind => groups[kind].length && KINDS[kind].length > 2).map(kind => line(kind) + KINDS[kind][2]);
+    if (!good.length) return ask("There is nothing to make here", all.length ? "None of them is a chara card or an outfit of Koikatsu." : "The folder is empty.", "Close", "OK", () => {}, lines);
+    const title = use.map(line), last = title.pop();
+    ask(title.length ? `${title.join(", ")} and ${last}` : last,
+      "They can go to Blender. The ones that your Koikatsu does not have are copied to it, in a folder called KKBP Plus."
+      + (groups.sunshine.length ? " The copy of a card of Koikatsu Sunshine is converted to your game: the items that only Sunshine has, and the mods that you do not have, will be missing." : "")
+      + (lines.length ? " Left out:" : ""), "Cancel", "Continue", () => keep(good, game), lines);
+  } catch (error) {
+    ask("They could not be read", error.message, "Close", "OK", () => {});
+  }
+}
+async function keep(files, game) {
+  const found = { character: [], outfit: [] }, failed = [];
+  waiting("Getting them ready", "One moment");
+  let done = 0;
+  for (const file of files) {          // one at a time: two equal ones must not be copied twice
+    try {
+      const answer = await (await fetch("/keep?" + new URLSearchParams({ game, name: file.name }), { method: "POST", headers: { "X-Key": KEY }, body: file })).json();
+      if (answer.error) throw new Error(answer.error);
+      found[answer.kind].push(answer.path);
+    } catch (error) { failed.push(`${file.name}: ${error.message}`); }
+    $("ask-text").textContent = `${(++done).toLocaleString("en")} of ${files.length.toLocaleString("en")}`;
+  }
+  if (game !== S.game) return ask("The Koikatsu is another one now", "They are in the game that was chosen before.", "Close", "OK", () => {});
+  S.cardsOf = S.clothesOf = "";
+  if (S.step === "install") { S.work = null; S.people.clear(); S.wear.clear(); S.ticked.clear(); }        // the one before has finished
+  await Promise.all([readCards(), readClothes()]);
+  for (const [kind, box, items, ticks] of [["character", "people", S.cards, S.people], ["outfit", "clothes", S.clothes, S.wear]]) {
+    if (!found[kind].length) continue;
+    const mine = new Set(found[kind]);
+    for (const path of mine) S.dropped[box].add(path);
+    for (const c of items) if (mine.has(c.path) && !(kind === "outfit" ? inBlender(c) : c.there)) ticks.add(c.path);
+    S.at[box] = DROPPED;
+    $(GALLERIES[box].search).value = "";
+    S.ticked.add(kind === "character" ? "characters" : "outfits");
+  }
+  $("ask").close();
+  show(!S.blenders.some(b => b.path === S.blender && b.ok) ? "folders" : found.character.length ? "people" : "clothes");
+  drawParts();
+  look();
+  if (failed.length) ask("Some could not be copied", "The others are ready.", "Close", "Continue", () => {}, failed.slice(0, 12));
+}
+for (const name of ["dragenter", "dragover"]) addEventListener(name, event => {       // both: the first one comes when they pass to another box
+  event.preventDefault();
+  const can = canDrop() && [...event.dataTransfer.types].includes("Files");
+  event.dataTransfer.dropEffect = can ? "copy" : "none";
+  $("drop").classList.toggle("on", can);
+});
+addEventListener("dragleave", event => { if (!event.relatedTarget) $("drop").classList.remove("on"); });      // out of the window
+addEventListener("drop", event => {
+  event.preventDefault();
+  $("drop").classList.remove("on");
+  if (!canDrop()) return;
+  const entries = [...event.dataTransfer.items].map(item => item.webkitGetAsEntry()).filter(Boolean);      // gone after this event
+  if (entries.length) dropped(entries);
+});
+
 /* ---------------------------------------------------------------- questions, and the beginning */
 function ask(title, text, no, yes, then, list = []) {
   $("ask-title").textContent = title;
   $("ask-text").textContent = text;
   $("ask-list").replaceChildren(...list.map(line => el("li", "", line)));
+  $("ask-no").hidden = $("ask-yes").hidden = false;
   $("ask-no").textContent = no;
   $("ask-yes").textContent = yes;
   $("ask-yes").onclick = () => { $("ask").close(); then(); };
   $("ask").open || $("ask").showModal();
 }
 $("ask-no").onclick = () => $("ask").close();
+$("ask").oncancel = event => { if ($("ask-no").hidden) event.preventDefault(); };      // it is working
 function askToClose() {     // the window asks for it when it is closed in the middle of the work
   ask("Close KKBP Plus?", "The installation has not finished.", "Keep installing", "Stop and close", async () => {
     await post("cancel");
@@ -983,7 +1217,6 @@ async function begin() {
     $("cover").querySelector("svg").replaceWith(picture);
   }
   PARTS = TILES.filter(t => LIBRARY.includes(t.id) || S.start.downloads.some(d => d.for[0] === t.id));
-  S.ticked = new Set(FIRST);
   S.library = $("library-path").textContent = $("library-path").title = S.start.library;
   S.blenders = S.start.blenders;
   drawParts();

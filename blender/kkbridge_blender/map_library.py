@@ -59,7 +59,7 @@ def make(studio_scenery, luz, folder, name, target, catalog_id):
     bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=True)
     root, data, camera = studio_scenery.import_scenario(bpy.context, folder, "original", animation=False)
     if root.get("kk_mapa_ausente") or not root.get("kk_objetos_importados"):
-        raise ValueError("it came out empty")
+        raise ValueError("it came out empty. Look at it in CharaStudio: if it is empty there too, the mod is the problem")
     off = [c for c in root.children if c.name.startswith("Lights off")]
     studio = {i for i, light in enumerate(data["luces"]) if light["ruta"].startswith("StudioScene/")}      # the light of the characters
     for obj in {o for c in off for o in c.all_objects} | {o for o in root.all_objects
@@ -77,7 +77,8 @@ def make(studio_scenery, luz, folder, name, target, catalog_id):
     root.name = name
     root.asset_mark()
     root.asset_data.catalog_id = catalog_id
-    root.asset_data.description = "Map of CharaStudio. Alt+G puts it where it is in the game"
+    root["kkbridge_map"] = True             # export_cards.py puts it in its place, wherever it is dropped
+    root.asset_data.description = "Map of CharaStudio. Double click: it comes to its place in the game"
     root.asset_data.tags.new("Koikatsu")
     picture(root, folder / "preview.png")
     target.parent.mkdir(parents=True, exist_ok=True)

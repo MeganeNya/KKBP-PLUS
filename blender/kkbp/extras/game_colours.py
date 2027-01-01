@@ -21,12 +21,15 @@ from . import bad_bakes
 from .outfit_skin import rig_meshes
 
 MARK = "kkbp_game_colours"
+ONLY_CLOTHES = "kkbp_only_clothes"  # on the scene: this import is an outfit for the library, and nobody will see its face
 NODES = ("_light.png", "_dark.png", "_light_no_eyeshadow.png", "_dark_no_eyeshadow.png")
 TABLE = Path(__file__).with_name("Lut_TimeDay.png")
 REPORT = "STUDIO_EXPORT.txt"
 FIRST = (0, 1, 9)                   # first Studio Export that bakes without the camera's effects
 WITH_FILTER = "colour filter: yes"  # what a later one would write if its textures had it
 THREADS = 4
+STEP = 200                          # one pixel of each so many is enough for the colour in the viewport
+samples = {}                        # the textures of the last import: {name: those pixels, before the filter}
 
 
 def images_of(rig):
@@ -78,6 +81,7 @@ def lacks_filter(image):
     return False
 
 
+@lru_cache(maxsize=1)
 def table():
     """The filter for each of the 16.7 million colours of 8 bits: row red * 65536 + green * 256 + blue."""
     image = bpy.data.images.load(str(TABLE), check_existing=False)
@@ -116,10 +120,39 @@ def _swap(old, new, data):
     bpy.data.images.remove(old)
 
 
+def at_import(folder, files):
+    """The textures of the clothes, as soon as they are loaded: hair made solid, the colour for the viewport and the filter,
+    opening and saving each one once. That is most of the time of an import. Returns the names it made solid."""
+    samples.clear()
+    hair, solid = bad_bakes.hair_names(folder), []
+    for file in files:
+        if file.parent.name not in ("pre_light", "pre_dark") or not file.parent.parent.name.startswith("Outfit "):
+            continue                            # the face waits for its eyeshadow
+        image = bpy.data.images.get(file.name)
+        if image is None or image.get(MARK) or Path(bpy.path.abspath(image.filepath)) != file or not image.size[0] or image.is_float:
+            continue
+        data = bad_bakes._pixels(image)
+        changed = re.sub(r"_(light|dark)\.png$", "", file.name) in hair and bad_bakes.make_solid(data)
+        if changed:
+            solid.append(image.name)
+        if data.shape[-1] == 4:
+            samples[image.name] = data[::STEP, ::STEP].copy()
+        if lacks_filter(image):
+            through(table(), data.reshape(-1, data.shape[-1]))
+            image[MARK] = changed = True
+        if changed:
+            image.pixels.foreach_set(data.ravel())
+            image.update()
+            image.pack()
+        image.buffers_free()
+    return solid
+
+
 def install(rig):
     """Returns how many textures got the filter; 0 when the export already has it."""
     images = [i for i in images_of(rig) if not i.get(MARK) and lacks_filter(i)]
     if not images:
+        table.cache_clear()
         return 0
     colours, count = table(), 0
     for old in images:
@@ -134,6 +167,7 @@ def install(rig):
         new[MARK] = True
         _swap(old, new, data)
         count += 1
+    table.cache_clear()                         # 200 MB that only an import uses twice
     return count
 
 

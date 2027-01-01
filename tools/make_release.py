@@ -86,7 +86,7 @@ def main():
     if not changes:
         raise SystemExit(f"CHANGELOG.md does not say what is new in {options.version}")
     shutil.rmtree(DIST, ignore_errors=True)
-    DIST.mkdir()
+    DIST.mkdir(exist_ok=True)         # on some disks it stays while a launcher of it is open
     parts = []
     for key, name, module, boxes in BLENDER:
         version, files = addon(module)

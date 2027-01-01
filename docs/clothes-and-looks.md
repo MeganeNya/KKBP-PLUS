@@ -6,7 +6,7 @@ From a character in Blender to the same character with clothes of Koikatsu and t
 
 *The same sweater from the first picture to the last. The character here is the free [mannequin of Quaternius](https://quaternius.com/packs/universalanimationlibrary2.html), which is not from Koikatsu.*
 
-[Before you start](#before-you-start) · [1. Put the clothes on](#1-put-the-clothes-on) · [2. Choose the look](#2-choose-the-look) · [3. See it](#3-see-it) · [Take off one part](#take-off-one-part) · [Change your mind](#change-your-mind) · [Which look do the clothes take?](#which-look-do-the-clothes-take)
+[Before you start](#before-you-start) · [1. Put the clothes on](#1-put-the-clothes-on) · [2. Choose the look](#2-choose-the-look) · [3. See it](#3-see-it) · [Save it dressed](#save-it-dressed) · [Take off one part](#take-off-one-part) · [Change your mind](#change-your-mind) · [Which look do the clothes take?](#which-look-do-the-clothes-take)
 
 ## Before you start
 
@@ -30,7 +30,20 @@ You can also drag the outfit:
 ![In Blender: an outfit card is dragged from its folder to the 3D view, and the mannequin wears it](img/clothes-drop.webp)
 
 - **The card, from its folder**: it goes on the character that is selected.
-- **From the asset library** that the [launcher](launcher.md#characters-and-outfits) makes: let it go on the character that has to wear it.
+- **From the asset library** that the [launcher](launcher.md#characters-and-outfits) makes: let it go on the character that has to wear it, or select the character and double-click the outfit. If the launcher saved it in 3D, it takes seconds and CharaStudio can be closed.
+
+The outfits that the character had are not lost. Each one is a collection in the list of objects, at the top right, with its name: `Outfit 00 · School uniform`, `Outfit 01 · Idol`. **Change outfit** goes from one to another.
+
+### The hair of an outfit
+
+Some outfits bring hair. On a character from Koikatsu, the panel **Clothes** has two buttons for it, when the outfit came in 3D from the library:
+
+| Button | What it does |
+|---|---|
+| **My colours** | The hair of the outfit takes the colours of the hair of the character |
+| **Original** | It has the colours that the outfit has in the game |
+
+It is for the hair that its author marked to match the character, with the mod Hair Accessory Customizer. The rest keeps its own colour.
 
 What happens in that minute, in pictures: **[How the clothes get to another body](../blender/kkbridge_blender/README.md#how-the-clothes-get-to-another-body)**
 
@@ -54,6 +67,15 @@ The clothes that you put on after that come with the same look. You do not have 
 The lights are placed from the camera. If you move it, press **Apply style** again.
 
 ![The same clothes: realistic, Showcase, Anime and as KKBP draws them](img/clothes-looks.jpg)
+
+## Save it dressed
+
+A character that already wears its clothes can be saved as it is:
+
+1. Select the character and press **Save it dressed**, in **N > KKBridge > Clothes**.
+2. Write a name, or leave the one that is there, and press **Save**. It takes a few seconds.
+
+It is now in the Asset Browser, in **KKBP Plus > Characters**. Drag it to any file, without CharaStudio. It brings its clothes, the hair that came with them, and its other outfits, in **Change outfit**. The character that you had in the library stays too.
 
 ## Take off one part
 

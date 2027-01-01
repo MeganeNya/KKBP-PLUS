@@ -117,11 +117,9 @@ def repair(folder):
     return done, lost
 
 
-def solid_hair(folder):
-    """The hair of some accessories (wigs) comes with the same half transparency in the whole texture, and the character is
-    seen through it. In the game that number means something else: its hair is always solid. One that is all clear is a piece
-    that was hidden on purpose, and one with parts more and less clear is cut out: they stay. Returns the names it changed."""
-    names, done = set(), []
+def hair_names(folder):
+    """The materials of an export that the game draws as hair."""
+    names = set()
     for file in ('KK_MaterialDataComplete.json', 'KK_MaterialData.json'):
         try:
             listed = json.loads((Path(folder) / file).read_text(encoding='utf-8-sig'))
@@ -131,16 +129,34 @@ def solid_hair(folder):
             for material in entry.get('MaterialInformation') or [entry]:
                 if 'hair' in str(material.get('ShaderName', '')).lower():
                     names.add(material.get('MaterialName', ''))
-    for name in sorted(names):
+    return names
+
+
+def make_solid(data):
+    """True when this is hair with the same half transparency all over, and its pixels are solid now."""
+    if data.shape[-1] != 4:
+        return False
+    low, high = float(data[..., 3].min()), float(data[..., 3].max())
+    if high - low > .03 or not .03 < high < .95:
+        return False
+    data[..., 3] = 1
+    return True
+
+
+def solid_hair(folder, seen=()):
+    """The hair of some accessories (wigs) comes with the same half transparency in the whole texture, and the character is
+    seen through it. In the game that number means something else: its hair is always solid. One that is all clear is a piece
+    that was hidden on purpose, and one with parts more and less clear is cut out: they stay. Returns the names it changed.
+    seen: the names of the images that were looked at already."""
+    done = []
+    for name in sorted(hair_names(folder)):
         for kind in ('light', 'dark'):
             image = bpy.data.images.get(f'{name}_{kind}.png')
-            if image is None or not image.size[0] or image.channels != 4:
+            if image is None or image.name in seen or not image.size[0] or image.channels != 4:
                 continue
             data = _pixels(image)
-            low, high = float(data[..., 3].min()), float(data[..., 3].max())
-            if high - low > .03 or not .03 < high < .95:
+            if not make_solid(data):
                 continue
-            data[..., 3] = 1
             image.pixels.foreach_set(data.ravel())
             image.update()
             image.pack()

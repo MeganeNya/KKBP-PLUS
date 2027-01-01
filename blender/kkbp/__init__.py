@@ -192,15 +192,19 @@ def load_user_defaults():
 
 def register():
     from .extras.studio_live import register_hooks
+    from .extras import library_news
     reg_unreg(True)
     register_smc_types()
     register_hooks()
+    library_news.register()
     
     #load panel defaults after blender has fully loaded
     bpy.app.timers.register(load_user_defaults, first_interval=0.1)
 
 def unregister():
     from .extras.studio_live import unregister_hooks
+    from .extras import library_news
+    library_news.unregister()
     unregister_hooks()
     reg_unreg(False)
     unregister_smc_types()

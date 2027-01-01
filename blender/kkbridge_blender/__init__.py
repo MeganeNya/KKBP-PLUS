@@ -1,7 +1,7 @@
 bl_info = {
     'name': 'KKBridge: import corrected animation',
     'author': 'Codex',
-    'version': (0, 26, 0),
+    'version': (0, 28, 2),
     'blender': (5, 2, 0),
     'location': '3D View > N > KKBridge',
     'description': 'Imports body motion and original face channels with VMD and a KKBridge capture.',
@@ -1085,10 +1085,10 @@ for _module in ('game_paths', 'game_bundle', 'game_program', 'camera_vmd', 'gall
                 'scenery_panel', 'vmd_skeleton', 'open_scene', 'drop', 'export_cards', 'dress'):
     if __name__ + '.' + _module in sys.modules:
         importlib.reload(sys.modules[__name__ + '.' + _module])
-from . import gallery, kkbp_take, kk_face, other_take, kkbp_scene, scenery_panel, vmd_skeleton, open_scene, drop, export_cards, dress
+from . import gallery, kkbp_take, kk_face, other_take, kkbp_scene, scenery_panel, vmd_skeleton, open_scene, drop, export_cards, ready_clothes, dress, library_news
 
 CLASSES = (*PAIR_CLASSES, *kkbp_take.CLASSES, *kk_face.CLASSES, *other_take.CLASSES, *kkbp_scene.CLASSES,
-           *scenery_panel.CLASSES, *open_scene.CLASSES, *gallery.CLASSES, *drop.CLASSES, *export_cards.CLASSES, *dress.CLASSES,
+           *scenery_panel.CLASSES, *open_scene.CLASSES, *gallery.CLASSES, *drop.CLASSES, *export_cards.CLASSES, *ready_clothes.CLASSES, *dress.CLASSES,
            KKBRIDGE_OT_import_prepare, KKBRIDGE_OT_prepare, KKBRIDGE_OT_tidy, KKBRIDGE_OT_import, KKBRIDGE_PT_panel)
 
 
@@ -1125,6 +1125,7 @@ def unregister():
     dress.unregister_props()
     kk_face.unregister_props()
     other_take.unregister_props()
+    library_news.unregister()
     for cls in reversed(CLASSES):
         registered = registered_class(cls)
         if registered is not None:
@@ -1147,6 +1148,7 @@ def register():
         kk_face.register_props()
         other_take.register_props()
         pair_import.register_handlers()
+        library_news.register()
     except Exception:
         unregister()
         raise

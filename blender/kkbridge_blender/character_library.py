@@ -7,6 +7,9 @@ asset.json: collection (of the character), name, folder (its export), library (f
 file), result (file for the answer). The character goes to <library>/Characters/<name>.blend: one collection marked as an
 asset, with everything inside. If that name is there from another export, it is not replaced. Characters/characters.json says
 which card each one is from, for the launcher.
+
+With "file" instead of "folder", it is a character of an open Blender, with the clothes that were put on it (dress.py): file
+(.blend with that collection), clothes (file of the outfit that it wears, or empty).
 """
 import base64
 import json
@@ -86,6 +89,22 @@ def card_picture(collection, card):
         picture(collection, file)
 
 
+def both_pictures(collection, card, clothes):
+    """The character, and next to it the outfit that it wears now."""
+    import numpy as np
+    halves = []
+    for file in (card, clothes):
+        card_picture(collection, file)
+        width, height = collection.preview.image_size
+        halves.append(np.array(collection.preview.image_pixels_float, dtype=np.float32).reshape(height, width, 4))
+    height = min(half.shape[0] for half in halves)
+    whole = np.concatenate([half[np.arange(height) * half.shape[0] // height] for half in halves], axis=1)
+    step = max(1.0, max(whole.shape[:2]) / 256)
+    whole = whole[(np.arange(int(whole.shape[0] / step)) * step).astype(int)][:, (np.arange(int(whole.shape[1] / step)) * step).astype(int)]
+    collection.preview.image_size = (whole.shape[1], whole.shape[0])
+    collection.preview.image_pixels_float = whole.ravel()
+
+
 def picture(collection, file):
     image = bpy.data.images.load(str(file), check_existing=False)
     try:
@@ -106,10 +125,44 @@ def keep_data(rig, folder):
     rig[KEPT] = text
 
 
+def dressed(settings):
+    """Keep a character as it is in an open Blender. Returns its file."""
+    library = Path(settings["library"])
+    with bpy.data.libraries.load(settings["file"], link=False) as (_source, into):
+        into.collections = [settings["collection"]]
+    top = into.collections[0]
+    for image in bpy.data.images:
+        if image.source == "FILE" and not image.packed_file and image.users and image.has_data:
+            image.pack()
+    rig = next(obj for obj in top.all_objects if obj.name == settings["rig"])
+    if not isinstance(rig.get(KEPT), bpy.types.Text):
+        keep_data(rig, Path(settings["export"]))
+    for mark in settings["marks"]:              # they say where it is in the file that it comes from
+        if mark in rig:
+            del rig[mark]
+    rig.location = (0, 0, 0)
+    top[ASSET] = top.get(ASSET) or settings["export"]
+    top.asset_mark()
+    data = top.asset_data
+    data.catalog_id, data.description = catalog(library), "Outfits: " + ", ".join(settings["outfits"])
+    for tag in ("Koikatsu", "Character"):
+        data.tags.new(tag, skip_if_exists=True)
+    card, clothes = (Path(settings[key]) if settings.get(key) else None for key in ("card", "clothes"))
+    if card and card.is_file():
+        both_pictures(top, card, clothes) if clothes and clothes.is_file() else card_picture(top, card)
+    target = free_name(library / CATALOG, settings["name"])
+    top.name = target.stem
+    save(top, target)
+    return target
+
+
 def main():
     settings = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text(encoding="utf-8"))
     answer = {"ok": False}
     try:
+        if settings.get("file"):
+            answer.update(ok=True, file=str(dressed(settings)))
+            return
         folder, library = Path(settings["folder"]), Path(settings["library"])
         top = bpy.data.collections[settings["collection"]]
         library.mkdir(parents=True, exist_ok=True)
@@ -137,7 +190,8 @@ def main():
     except Exception as error:
         traceback.print_exc()
         answer["error"] = str(error)
-    Path(settings["result"]).write_text(json.dumps(answer), encoding="utf-8")
+    finally:
+        Path(settings["result"]).write_text(json.dumps(answer), encoding="utf-8")
 
 
 if __name__ == "__main__":

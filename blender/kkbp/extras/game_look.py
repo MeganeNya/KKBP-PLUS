@@ -67,7 +67,7 @@ def install_after_import(context, rig):
     if not can(rig):
         return
     joint_corrections.install_after_import(rig)
-    for what, work in (("eyes", lambda: None if eyes_on(rig) else set_eyes(context, rig, True)),
+    for what, work in (("eyes", lambda: None if eyes_on(rig) or context.scene.get(game_colours.ONLY_CLOTHES) else set_eyes(context, rig, True)),
                        ("skin under the clothes", lambda: skin(rig)),
                        ("materials", lambda: game_materials.install(rig))):
         try:

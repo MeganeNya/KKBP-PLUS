@@ -17,6 +17,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix
 from .. import common as c
+from ..extras import game_colours
 
 class post_operations(bpy.types.Operator):
     bl_idname = "kkbp.postoperations"
@@ -842,6 +843,10 @@ class post_operations(bpy.types.Operator):
         c.print_timer('apply_viewport_colors')
 
     def generalized_color_grid(self, image, nth=200, alpha_weighted=True):
+        #the import has looked at the textures of the clothes already
+        if nth == game_colours.STEP and (sampled := game_colours.samples.get(image.name)) is not None:
+            return self.weighted_color(sampled, alpha_weighted)
+
         width, height = image.size
 
         if width == 0 or height == 0:
@@ -857,8 +862,9 @@ class post_operations(bpy.types.Operator):
         pixels = pixel_buffer.reshape((height, width, 4))
 
         # Sample every nth pixel horizontally and vertically
-        sampled = pixels[::nth, ::nth]
+        return self.weighted_color(pixels[::nth, ::nth], alpha_weighted)
 
+    def weighted_color(self, sampled, alpha_weighted):
         rgb = sampled[:, :, :3]
         alpha = sampled[:, :, 3]
 

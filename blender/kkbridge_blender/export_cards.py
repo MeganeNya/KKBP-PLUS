@@ -22,6 +22,7 @@ from . import open_scene, drop, gallery, other_take
 SLOTS = ('School uniform', 'Going home', 'Gym clothes', 'Swimsuit', 'Club', 'Casual', 'Pajamas')     # of Koikatsu, in order
 OUTFITS = 'KKBridge_outfits.json'               # in the export: names of its outfits
 ASSET = 'kkbridge_asset'                        # on the collection of a character of the library: folder of its export
+MAP, MAPS = 'kkbridge_map', 'Maps'              # on the collection of a map of the library, and its folder there (map_library.py)
 HERE = 'kkbridge_from_library'                  # on its rig, once it is in a file
 LIBRARY = 'KKBP Plus'                           # the one the launcher makes
 DEFAULT_LIBRARY = Path.home() / 'Documents' / 'Blender' / LIBRARY
@@ -176,6 +177,11 @@ class Batch:
     def finished(self):
         return len(self.lines) >= self.total
 
+    def asset(self, item, result):
+        """(the script that puts in the library what KKBP imported, what to tell it)."""
+        return WORKER, {'collection': result['collection'], 'name': item['name'], 'folder': str(item['folder']), 'library': str(self.library),
+                        'card': str(item['card']), 'outfits': gallery.read_json(item['folder'] / OUTFITS)}
+
 
 def key_of(item):
     """What an export is known by in cards.json. A card with only its own outfit is the same as a dropped one."""
@@ -236,7 +242,7 @@ class Shelf:
 
     @classmethod
     def add(cls, batch, item, note):
-        cls.waiting.append({'batch': batch, 'name': item['name'], 'folder': Path(item['folder']), 'card': item['card'], 'note': note,
+        cls.waiting.append({'batch': batch, 'name': item['name'], 'folder': Path(item['folder']), 'card': item['card'], 'note': note, 'outfits': item.get('outfits'),
                             'fresh': 'talk' in item})        # made now, not from another day
         if not bpy.app.timers.is_registered(shelf_step):
             bpy.app.timers.register(shelf_step, first_interval=0.1, persistent=True)
@@ -305,12 +311,10 @@ def shelf_imported(item):
     result = import_result(item)
     if result is None:
         return
-    item['stage'], library = 'store', Path(item['batch'].library)
-    item['stored'] = item['work'] / 'stored.json'
-    gallery.write_json(item['work'] / 'asset.json', {
-        'collection': result['collection'], 'name': item['name'], 'folder': str(item['folder']), 'library': str(library),
-        'result': str(item['stored']), 'card': str(item['card']), 'outfits': gallery.read_json(item['folder'] / OUTFITS)})
-    launch(item, '-b', '--factory-startup', item['work'] / 'character.blend', '-P', WORKER, '--', item['work'] / 'asset.json')
+    item['stage'], item['stored'] = 'store', item['work'] / 'stored.json'
+    worker, settings = item['batch'].asset(item, result)
+    gallery.write_json(item['work'] / 'asset.json', {**settings, 'result': str(item['stored'])})
+    launch(item, '-b', '--factory-startup', item['work'] / 'character.blend', '-P', worker, '--', item['work'] / 'asset.json')
 
 
 def shelf_stored(item):
@@ -599,13 +603,72 @@ def arrived(imported):
         return
     for item in imported.import_items:
         collection = item.id
+        source = item.source_library.filepath if item.source_library else ''
         if isinstance(collection, bpy.types.Collection) and collection.get(dress.CLOTHES):
-            bpy.app.timers.register(lambda name=collection.name_full: dress.dropped(name), first_interval=0.05)
+            bpy.app.timers.register(lambda here=(collection.name_full, item.name, source): dress.dropped(*here), first_interval=0.05)
         elif isinstance(collection, bpy.types.Collection) and collection.get(drop.CHARA):
             bpy.app.timers.register(lambda name=collection.name_full: drop.card_from_library(name), first_interval=0.05)
         elif isinstance(collection, bpy.types.Collection) and collection.get(ASSET):
-            source = item.source_library.filepath if item.source_library else ''
             bpy.app.timers.register(lambda here=(collection.name_full, item.name, source): settle(*here), first_interval=0.05)
+        elif isinstance(collection, bpy.types.Collection) and is_map(collection, source):
+            bpy.app.timers.register(lambda name=collection.name_full: centre(name), first_interval=0.05)
+
+
+def is_map(collection, source):
+    return bool(collection.get(MAP)) or Path(bpy.path.abspath(source)).parent.name == MAPS
+
+
+def centre(full_name):
+    """A map goes where it is in the game, wherever it was dropped: the characters of a scene are placed on it."""
+    for obj in bpy.context.scene.objects:
+        if obj.type == 'EMPTY' and obj.instance_collection and obj.instance_collection.name_full == full_name:
+            obj.location = (0, 0, 0)
+
+
+class KKBRIDGE_OT_bring(bpy.types.Operator):
+    bl_idname = 'kkbridge.bring'
+    bl_label = 'Bring from the library'
+    bl_description = 'A character comes to the 3D cursor, a map to its place, and an outfit goes on the selected character'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    def invoke(self, context, _event):
+        asset = getattr(context, 'asset', None)
+        if asset is None or asset.id_type != 'COLLECTION' or 'Koikatsu' not in asset.metadata.tags or not asset.full_library_path:
+            return {'PASS_THROUGH'}             # it is from somebody else
+        if context.mode != 'OBJECT':
+            self.report({'WARNING'}, 'Go to Object Mode first')
+            return {'CANCELLED'}
+        bring(context, asset.full_library_path, asset.name)
+        return {'FINISHED'}
+
+
+def bring(context, file, name):
+    """The same as dragging it, but to the point where it belongs. arrived() does the rest."""
+    with bpy.data.libraries.load(str(file), link=True, pack=True) as (_source, into):
+        into.collections = [name]
+    collection = into.collections[0]
+    if collection.get(dress.CLOTHES) or collection.get(drop.CHARA):
+        return                                  # only the place of a file, or clothes for the selected character
+    empty = bpy.data.objects.new(name, None)
+    empty.instance_type, empty.instance_collection = 'COLLECTION', collection
+    empty.location = (0, 0, 0) if is_map(collection, str(file)) else context.scene.cursor.location
+    context.scene.collection.objects.link(empty)
+
+
+KEYS = []
+
+
+def add_keys():
+    keys = bpy.context.window_manager.keyconfigs.addon
+    if keys:
+        keymap = keys.keymaps.new(name='Asset Browser Main', space_type='FILE_BROWSER')
+        KEYS.append((keymap, keymap.keymap_items.new(KKBRIDGE_OT_bring.bl_idname, 'LEFTMOUSE', 'DOUBLE_CLICK')))
+
+
+def remove_keys():
+    while KEYS:
+        keymap, item = KEYS.pop()
+        keymap.keymap_items.remove(item)
 
 
 def settle(full_name, name, source):
@@ -661,9 +724,11 @@ def settle(full_name, name, source):
 def register_props():
     bpy.types.WindowManager.kkbridge_export = bpy.props.PointerProperty(type=KKBRIDGE_PG_export)
     bpy.app.handlers.blend_import_post.append(arrived)
+    add_keys()
 
 
 def unregister_props():
+    remove_keys()
     if hasattr(bpy.types.WindowManager, 'kkbridge_export'):
         del bpy.types.WindowManager.kkbridge_export
     handlers = bpy.app.handlers.blend_import_post
@@ -672,7 +737,7 @@ def unregister_props():
             handlers.remove(old)
 
 
-CLASSES = (KKBRIDGE_PG_file, KKBRIDGE_PG_export, KKBRIDGE_OT_choose_cards, KKBRIDGE_OT_choose_clothes, KKBRIDGE_OT_export_remove,
+CLASSES = (KKBRIDGE_OT_bring, KKBRIDGE_PG_file, KKBRIDGE_PG_export, KKBRIDGE_OT_choose_cards, KKBRIDGE_OT_choose_clothes, KKBRIDGE_OT_export_remove,
            KKBRIDGE_OT_export_cards, KKBRIDGE_OT_export_cancel, KKBRIDGE_PT_export_cards)
 
 

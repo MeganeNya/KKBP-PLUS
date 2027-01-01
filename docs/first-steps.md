@@ -21,7 +21,7 @@ It is the one that makes the 3D model, with your game and your mods. A card only
 | Drop a character card on Blender | **Open**, on any scene |
 | Put clothes on a character | **Open**, on any scene |
 | Export a character or a scene | **Open** |
-| Make the library of poses, animations or maps | The launcher opens it and closes it |
+| Make the library of poses, animations or maps | The launcher opens it, or uses the one that is **open** with an empty scene |
 | Import what I already exported | Closed is fine |
 | Animate, use physics, render or print a character that is already in my .blend | Closed is fine |
 | Use [KK Sliders](sliders.md) on a character of another origin | Open it once, with Studio Poses installed. Then closed is fine |

@@ -5,7 +5,7 @@
 One window that puts everything in its place, in your Blender and in your game.
 
 1. Choose the folder of your Koikatsu and your Blender. It looks for them on its own first.
-2. Tick what you want. It says what you already have, what is old and what is missing.
+2. Tick what you want, or **Select all**. Nothing is ticked at first. It says what you already have, what is old and what is missing.
 3. Press **Install**. What it replaces is copied to a backup first.
 
 When there is a newer release it says so, with what is new, and updates what you have only if you want.
@@ -28,6 +28,8 @@ The AppImage brings the parts inside, so it also installs without internet. [MMD
 
 ![The launcher: your characters and your outfits, with their pictures and their folders](img/launcher-characters.jpg)
 
+Before you start, the bottom of the window tells you around how long it will take and how much disk: for characters, outfits, animations and maps.
+
 With **Characters** ticked, the next screen shows your cards, in the folders you have them in. Click a folder to go in. Choose one card or many, and what goes in the library:
 
 | What goes in the library | How long | When you drag one to your scene |
@@ -45,8 +47,71 @@ With **The characters**, choose also which outfits they bring:
 | **All** | Every outfit of the card. If two are the same, it comes once |
 | **Choose** | The ones you tick, one or several: only school and swimsuit, for example |
 
-All of them come in one character, and in Blender you [change from one to another](../blender/kkbridge_blender/README.md#several-characters-at-once). CharaStudio has to be open while they are made, and the launcher waits until it is. If the game itself is open, close it first: some mods do not let the two work at the same time.
+All of them come in one character, and in Blender you [change from one to another](../blender/kkbridge_blender/README.md#several-characters-at-once). CharaStudio has to be open while they are made: [the launcher uses the one that you have open, or opens it](#charastudio-and-blender-open). If the game itself is open, close it first: some mods do not let the two work at the same time.
 
-**Outfits** shows the clothes of `UserData/coordinate`, also with their pictures and folders. It takes a few seconds and does not need CharaStudio. It is needed later, when you drag one onto a character.
+**Outfits** shows the clothes of `UserData/coordinate`, also with their pictures and folders. Nothing is ticked at first: tick the ones you want, or **All**. Then choose what goes in the library:
+
+| What goes in the library | How long | When you drag one onto a character |
+|---|---|---|
+| **The clothes, in 3D** | CharaStudio makes them now, around two minutes each and 25 MB of disk | They wear it in seconds, with CharaStudio closed |
+| **Only their cards** | A few seconds, without CharaStudio | CharaStudio has to be open, and it takes around a minute |
+
+Each outfit is saved once, and it takes the body of whoever wears it. Some bring hair: choose **Like the character**, and it takes the colours of their hair, or **Original**. You can [change it later in Blender](clothes-and-looks.md#the-hair-of-an-outfit).
+
+## Drop your cards on the window
+
+![The launcher after dropping a folder: 3 chara cards, 2 of Koikatsu Sunshine and 3 outfits, and what was left out](img/launcher-drop.jpg)
+
+You do not have to look for them one by one. Drag chara cards, outfits or a whole folder from your file manager to the launcher, all mixed if you want. It looks inside each file and says what it is:
+
+| It finds | What happens |
+|---|---|
+| Chara cards and outfits | They are ticked, and you go to the screen where you choose how to make them |
+| Scenes of CharaStudio | Left out. They go to Blender with [EXPORT ALL](studio-motion.md) |
+| Chara cards of Koikatsu Sunshine | The launcher makes a copy for the first Koikatsu and ticks it. What only Sunshine has, and the mods that you do not have, will be missing |
+| Cards of other games | Left out: this game cannot read them |
+| Pictures without a card | Left out. Some websites take the card out of the picture: download the original file |
+
+The ones that your Koikatsu does not have are copied to it, in a folder called `KKBP Plus` inside `UserData/chara` or `UserData/coordinate`. Your own files stay where they are, and a card that you already have is not copied twice.
+
+## Put them in your scene
+
+In Blender, open an **Asset Browser** and choose the library **KKBP Plus**. Then drag, or double-click:
+
+| Double click on | Where it goes |
+|---|---|
+| A character | To the 3D cursor. It is in the centre until you move it |
+| A map | To its place in the game, also when you drag it |
+| An outfit | On the character that is selected |
+
+## CharaStudio and Blender open
+
+You do not have to close anything to make characters, outfits, poses, animations or maps.
+
+![The launcher with CharaStudio already open, and the end, with Close and Make more](img/launcher-open.jpg)
+
+| What is open | What the launcher does |
+|---|---|
+| **CharaStudio** | It says **It is already open** and uses it. For characters it can have any scene, and it stays as it was. For poses, animations and maps the scene has to be empty |
+| **Blender** | The library **KKBP Plus** appears in its Asset Browser on its own, in a second or two |
+| **Blender, asking CharaStudio for something too** | They take turns: the second one waits, says so, and goes on by itself |
+| Nothing | It opens CharaStudio for you, if it knows how, or waits until you open it |
+
+At the end CharaStudio stays open. Press **Make more** to go back to the boxes and take out more things, or **Close**.
+
+Only new **plugins** need CharaStudio closed, because it reads them when it starts. The launcher tells you, waits, and goes on by itself when you close it.
+
+## If something goes wrong: the log
+
+![The launcher with an error, and its button Open the log](img/launcher-log.jpg)
+
+Everything that the launcher does is written in a text file, with the error and the last lines of Blender and CharaStudio. Press **Open the log** under the error, or **Log** on the first screen, and the folder opens:
+
+| | Folder |
+|---|---|
+| Linux | `~/.config/kkbp-plus/logs` |
+| Windows | `%APPDATA%\KKBP Plus\logs` |
+
+There is one file each time that you open the launcher, and the last ten stay. Your user name is taken out of the paths. Send the newest one when you [open an issue](../../../issues).
 
 [Back to the start](../README.md)

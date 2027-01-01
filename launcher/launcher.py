@@ -21,10 +21,12 @@ import runpy
 import secrets
 import shutil
 import sqlite3
+import struct
 import subprocess
 import sys
 import threading
 import time
+import platform
 import traceback
 import urllib.parse
 import urllib.request
@@ -33,17 +35,67 @@ import zipfile
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.0.0"                       # of the launcher, not of what it installs
+VERSION = "1.5.3"                       # of the launcher, not of what it installs
 HERE = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
 DATA = (Path(os.environ.get("APPDATA", Path.home())) / "KKBP Plus" if WINDOWS
         else Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "kkbp-plus")
 KEY = secrets.token_urlsafe(24)         # only the page opened by this launcher knows it
 OLDEST_BLENDER = (5, 2)
+NEWS = "kkbp-plus-library.json"         # what the add-ons of an open Blender look for (library_news.py)
 INSIDE = "KKBPPLUS_LAUNCHER"             # set while an updated launcher runs: the program that opened it
 FIRST = json.loads(os.environ.get(INSIDE) or "null") or (
     [os.environ.get("APPIMAGE") or sys.executable] if getattr(sys, "frozen", False) else [sys.executable, str(HERE / "launcher.py")])
 NO_WINDOW = {"creationflags": 0x08000000} if WINDOWS else {}
+
+
+class Log:
+    """What happened in this session, in a file that the user can send with a problem: DATA/logs, the last ten. Without the
+    name of the user: their folder is written as ~."""
+    lock, file, last = threading.Lock(), None, ""
+
+    @classmethod
+    def start(cls):
+        folder = DATA / "logs"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            for old in sorted(folder.glob("kkbp-plus-*.txt"))[:-9]:
+                old.unlink(missing_ok=True)
+            cls.file = folder / f"kkbp-plus-{time.strftime('%Y%m%d-%H%M%S')}.txt"
+            cls.write(f"KKBP Plus launcher {VERSION} on {platform.platform()}, Python {platform.python_version()}")
+        except OSError:
+            cls.file = None             # without a log the launcher works the same
+
+    @classmethod
+    def write(cls, text):
+        text = str(text).rstrip()
+        home = str(Path.home())
+        for name in {home, home.replace("\\", "/"), home.replace("\\", "\\\\")} if len(home) > 3 else ():
+            text = text.replace(name, "~")
+        text = re.sub(rf"(?<=[/\\]){re.escape(Path.home().name)}(?=[/\\])", "user", text) if Path.home().name else text     # of the disks of Linux too
+        with cls.lock:
+            if cls.file is None or not text or text == cls.last:
+                return
+            cls.last = text
+            try:
+                with open(cls.file, "a", encoding="utf-8") as out:
+                    out.write(time.strftime("%H:%M:%S  ") + text.replace("\n", "\n          ") + "\n")
+            except OSError:
+                pass
+
+    @classmethod
+    def error(cls, error):
+        """Any error that is not for the user, with where it happened."""
+        traceback.print_exc()
+        cls.write("".join(traceback.format_exception(error)))
+
+    @classmethod
+    def tail(cls, title, file, lines=60):
+        try:
+            text = Path(file).read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]
+        except OSError:
+            return
+        cls.write(f"--- the end of {title}\n" + "\n".join(text))
 
 
 class Stop(Exception):
@@ -208,6 +260,75 @@ def coordinate_name(file):
     return re.sub(r"^KKCoorde[FM]?_|[_ ]?\d{14,}$", "", file.stem).replace("_", " ").strip() or file.stem
 
 
+# ---------------------------------------------------------------- what is dropped on the window
+
+KEPT = "KKBP Plus"                  # the folder of the game where the dropped cards go, inside the one of their kind
+
+
+def card_kind(mark):
+    """What a PNG is, by what comes after its picture: character, outfit, scene, sunshine, other (another game) or picture."""
+    if re.match(rb"[\x05-\x0c]\d+\.\d+\.\d+", mark):
+        return "scene"
+    name = re.match(rb".{0,8}?\xe3\x80\x90(\w+)\xe3\x80\x91", mark, re.S)
+    if not name:
+        return "picture"
+    return {b"KoiKatuChara": "character", b"KoiKatuCharaS": "character", b"KoiKatuCharaSP": "character", b"KoiKatuClothes": "outfit",
+            b"KoiKatuCharaSun": "sunshine"}.get(name[1], "other")
+
+
+def picture_end(data):
+    """Where the picture of a PNG ends."""
+    at = 8
+    while data[:8] == b"\x89PNG\r\n\x1a\n" and at + 8 <= len(data):
+        size, name = int.from_bytes(data[at:at + 4], "big"), data[at + 4:at + 8]
+        at += size + 12
+        if name == b"IEND":
+            return at
+    return len(data)
+
+
+PLACES = {"character": "chara", "outfit": "coordinate"}
+
+
+def by_size(game):
+    """{(kind, size): [cards of the game]}: to know whether a dropped one is there already."""
+    found = {}
+    for kind, name in PLACES.items():
+        for file in (Path(game) / "UserData" / name).rglob("*.png"):
+            found.setdefault((kind, file.stat().st_size), []).append(file)
+    return found
+
+
+def keep_card(game, name, data, have):
+    """Puts a dropped card in the game, and says where: (kind, file). One that the game has already stays where it is, and one
+    of Koikatsu Sunshine is converted."""
+    end = picture_end(data)
+    if card_kind(data[end:end + 96]) == "sunshine":
+        try:
+            data = runpy.run_path(str(HERE / "sunshine.py"))["to_koikatsu"](data, end)
+        except (ValueError, KeyError, IndexError, struct.error) as error:
+            raise Stop(f"{name} is of Koikatsu Sunshine and could not be converted ({error})")
+    mark = data[end:]
+    kind = card_kind(mark[:96])
+    if kind not in PLACES:
+        raise Stop(f"{name} is not a chara card nor an outfit of Koikatsu")
+    for file in have.get((kind, len(data)), ()):
+        if file.is_file() and file.read_bytes() == data:
+            return kind, file
+    root = Path(game) / "UserData" / PLACES[kind]
+    folder = root / ("male" if re.search(rb"\xa3sex\x00", mark) else "female") / KEPT if kind == "character" else root / KEPT
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = re.sub(r'[\x00-\x1f<>:"/\\|?*]', "_", Path(name).stem).strip(" .")[:120] or "Card"
+    file, number = folder / f"{stem}.png", 2
+    while file.exists():
+        file, number = folder / f"{stem} {number}.png", number + 1
+    fresh = file.with_suffix(".new")
+    fresh.write_bytes(data)
+    fresh.replace(file)
+    have.setdefault((kind, len(data)), []).append(file)
+    return kind, file
+
+
 def find_blenders():
     names = [load_settings().get("blender", "")]
     if WINDOWS:
@@ -246,6 +367,22 @@ def check_blender(file):
     ok = (int(version[1]), int(version[2])) >= OLDEST_BLENDER
     return {"ok": ok, "path": str(path), "version": version[0], "text": version[0] if ok else
             f"{version[0]} is too old: {OLDEST_BLENDER[0]}.{OLDEST_BLENDER[1]} or newer is needed"}
+
+
+def studio_is_old(game, parts):
+    """If the open CharaStudio started before its plugins were written: it still has the old ones. Windows does not let
+    anybody write them while it is open."""
+    if WINDOWS:
+        return False
+    try:
+        boot = int(re.search(r"^btime (\d+)", Path("/proc/stat").read_text(), re.M)[1])
+        opened = [boot + int(stat.read_text().rpartition(")")[2].split()[19]) / os.sysconf("SC_CLK_TCK") for stat in Path("/proc").glob("[0-9]*/stat")
+                  if stat.with_name("comm").read_text().strip() == "CharaStudio.exe"]
+    except (OSError, ValueError, TypeError, IndexError):
+        return False
+    written = [place.stat().st_mtime for place in plugin_places(game, [part for part in parts if part["where"] == "studio" and {"kkbp", "kkbridge"} & set(part["for"])]).values()
+               if place.is_file()]
+    return bool(opened and written) and max(written) > max(opened)
 
 
 def running(name):
@@ -350,7 +487,7 @@ class Inventory:
             self.poses = self.look_at_poses()
             self.data = True
         except Exception as error:
-            traceback.print_exc()
+            Log.error(error)
             self.error = str(error) or type(error).__name__
         self.over.set()
 
@@ -410,7 +547,7 @@ class Inventory:
         def total(groups):
             return groups and {"count": sum(g["count"] for g in groups), "missing": sum(len(g["missing"]) for g in groups)}
         library = Path(self.library).expanduser()
-        clothes, kept = outfit_files(self.game), {(entry["file"], entry["size"]) for entry in read_index(library / "Outfits" / "outfits.json").values()}
+        clothes, kept = outfit_files(self.game), {(entry["file"], entry["size"]) for entry in read_index(library / "Outfits" / "outfits.json").values() if entry.get("ready")}
         return {"ready": True, "parts": self.states, "outfits": {"count": len(clothes), "missing": len(clothes - kept)}, "poses": {k: len(missing) for k, (_, missing) in self.poses.items()},
                 "in_blender": {"poses": self.poses_had.total, "animations": self.animations.total, "maps": self.maps_had.total,
                                "characters": len(read_index(library / "Characters" / "characters.json"))},
@@ -433,14 +570,20 @@ class Source:
             return urllib.request.urlopen(f"{self.address}/{urllib.parse.quote(name)}", timeout=30)
         return open(Path(self.address) / name, "rb")
 
+    reading = threading.RLock()     # the window can ask twice at once, and the spare is changed only once
+
     def catalog(self):
+        with self.reading:
+            return self.read_catalog()
+
+    def read_catalog(self):
         try:
             with self.open("catalog.json") as f:
                 found = json.loads(f.read().decode("utf-8"))
         except (OSError, ValueError) as error:
             if self.spare and (self.spare / "catalog.json").is_file():
                 self.__init__(str(self.spare))
-                return self.catalog()
+                return self.read_catalog()
             raise Stop(f"The list of downloads could not be read ({error})")
         self.spare = None           # from here on everything comes from the same place
         return found
@@ -472,8 +615,10 @@ class Work:
         self.update = choice.get("update", False)       # only what is there and old, whatever the boxes say
         self.steps, self.groups, self.choosing, self.picked = [], None, "", threading.Event()
         self.error, self.finished, self.cancelled, self.notes = "", False, False, []
+        self.used_studio = self.recording = False
+        self.added = []                                 # add-ons that were turned on
         self.backup = DATA / "backups" / time.strftime("%Y%m%d-%H%M%S")
-        self.temp = DATA / "work"
+        self.temp = DATA / "work" / str(os.getpid())       # its own: with two launchers open, one wrote over the progress of the other
         self.plan = [("download", "Download", self.download), ("blender", "Install in Blender", self.install_blender),
                      ("studio", "Install in Koikatsu", self.install_studio)]
         if self.ticked & {"poses", "animations", "maps"}:
@@ -481,42 +626,66 @@ class Work:
             what = ", ".join(what[:-1]) + " and " + what[-1] if len(what) > 1 else what[0]
             self.plan += [("record", f"{what.capitalize()} from CharaStudio", self.record), ("assets", "Create the assets in Blender", self.assets)]
         if "outfits" in self.ticked:
-            self.plan.append(("outfits", "Outfits", self.outfits))
+            self.plan.append(("outfits", "Outfits" if choice.get("clothes_shelf") == "cards" else "Outfits from CharaStudio", self.outfits))
         if "characters" in self.ticked:
             self.plan.append(("characters", "Chara cards", self.chara_cards) if choice.get("shelf") == "cards" else ("characters", "Characters from CharaStudio", self.characters))
+        Log.write(f"Install {', '.join(sorted(self.ticked)) or 'updates'}. Blender: {self.blender}. Game: {self.game}. CharaStudio open: {running('CharaStudio')}. Blender open: {running('blender')}")
         self.steps = [{"id": i, "name": n, "state": "waiting", "text": "", "done": 0, "total": 0} for i, n, _ in self.plan]
         self.now = self.steps[0]
         threading.Thread(target=self.run, daemon=True).start()
 
     def view(self):
-        return {"steps": self.steps, "error": self.error, "finished": self.finished, "notes": self.notes,
+        return {"steps": self.steps, "error": self.error, "finished": self.finished, "notes": self.notes, "pictures": self.map_pictures(),
                 "groups": self.groups if self.now["state"] == "choose" else None, "choosing": self.choosing}
+
+    def map_pictures(self):
+        """The maps that have their picture already: CharaStudio writes them while the user looks at the list."""
+        if self.now["state"] != "choose" or self.choosing != "maps":
+            return []
+        return [file.stem for file in (self.job / "map-pictures").glob("*.jpg")]
 
     def say(self, text="", done=0, total=0):
         self.now.update(text=text, done=done, total=total)
+        if self.recording:
+            self.sign()
+        if not total or done >= total:
+            Log.write(text)
         if self.cancelled:
             raise Stop("Cancelled")
 
     def run(self):
         try:
             shutil.rmtree(self.temp, ignore_errors=True)
+            for old in self.temp.parent.glob("*"):          # of a launcher that was closed by force
+                if time.time() - old.stat().st_mtime > 86400:
+                    shutil.rmtree(old, ignore_errors=True) if old.is_dir() else old.unlink(missing_ok=True)
             self.temp.mkdir(parents=True)
             for step, (_id, _name, function) in zip(self.steps, self.plan):
                 self.now = step
                 step["state"] = "working"
+                Log.write(f"== {_name}")
                 function()
                 step.update(state="done", done=0, total=0)
+            if self.used_studio and running("CharaStudio"):
+                self.notes.append("CharaStudio is still open. Make more with it, or close it")
             self.finished = True
+            Log.write("Finished. " + " | ".join(self.notes))
             shutil.rmtree(self.temp, ignore_errors=True)
         except Exception as error:
             if not isinstance(error, Stop):
-                traceback.print_exc()
+                Log.error(error)
+            Log.write(f"Stopped in «{self.now['name']}»: {error}")
+            if not self.cancelled:
+                Log.tail("what Blender said", self.temp / "library.txt")
+                if self.now["id"] in ("record", "characters", "outfits"):
+                    Log.tail("CharaStudio's own log", self.game / "BepInEx" / "LogOutput.log")
             self.clean()
             self.now["state"] = "failed"
             self.error = str(error) or type(error).__name__
 
     def clean(self):
         """Takes away what was left in the game: the recording and the character exported only for it."""
+        self.unsign()
         if not hasattr(self, "job"):
             return
         for _ in range(60):         # CharaStudio has to see that it was cancelled before the folder goes
@@ -533,9 +702,13 @@ class Work:
 
     # -- parts
 
+    def wait_closed(self, why):
+        """An open CharaStudio has to start again: the user is told, and the rest goes on by itself."""
+        while running("CharaStudio"):
+            self.say(why + " Close it, and this goes on by itself")
+            time.sleep(0.5)
+
     def download(self):
-        if running("CharaStudio"):
-            raise Stop("CharaStudio is open. Close it and press Install again")
         self.files = {}
         while not self.inventory.over.wait(0.3):
             self.say("Looking at what you already have", 0, 0)
@@ -545,6 +718,7 @@ class Work:
         parts = self.source.catalog()["parts"]
         wanted = [p for p in parts if self.inventory.states[p["id"]] == "old"] if self.update else \
             [p for p in parts if self.ticked & set(p["for"]) and (p["for"][0] in self.ticked or self.inventory.states[p["id"]] not in ("same", "linked"))]
+        Log.write("Parts: " + ", ".join(f"{p['id']} {p['version']} ({self.inventory.states[p['id']] or 'not there'})" for p in parts))
         self.uses_kkbp = any(p["id"] == "kkbp" and (p in wanted or self.ticked & set(p["for"])) for p in parts)
         for part in wanted:
             self.files[part["id"]] = (part, self.source.fetch(part, self.temp, lambda d, t, n=part["name"]: self.say(n, d, t)))
@@ -554,6 +728,8 @@ class Work:
         """Runs Blender without a window and returns what it printed."""
         result = subprocess.run([self.blender, *map(str, arguments)], capture_output=True, text=True, encoding="utf-8",
                                 errors="replace", timeout=timeout, **NO_WINDOW)
+        if result.returncode:
+            Log.write(f"Blender ended with {result.returncode}: {' '.join(map(str, arguments))[:200]}\n" + "\n".join((result.stdout + result.stderr).splitlines()[-40:]))
         return result.stdout + result.stderr
 
     def ask_blender(self, code):
@@ -609,6 +785,7 @@ bpy.ops.wm.save_userpref()
 print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in bpy.context.preferences.addons]))""")
             if off:
                 raise Stop("Blender could not turn on " + ", ".join(off))
+            self.added = [module for module, _file in addons]
         if self.uses_kkbp:
             self.kkbp = self.look().get("kkbp")
             if not self.kkbp:
@@ -627,9 +804,10 @@ print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in 
                     if name not in places or not re.fullmatch(r"(?:\w+/)?\w[\w.-]*\.(?:dll|txt)", name):
                         raise Stop(f"Unexpected file in {part['name']}: {inside}")
                     data, target = z.read(inside), places[name]
+                    if target.is_file() and (target.read_bytes() == data or not part["files"][name]):
+                        continue
+                    self.wait_closed("CharaStudio is open, and it only reads its plugins when it starts.")
                     if target.is_file():
-                        if target.read_bytes() == data or not part["files"][name]:
-                            continue
                         self.backup.mkdir(parents=True, exist_ok=True)
                         shutil.copy2(target, self.backup / target.name)
                     target.parent.mkdir(exist_ok=True)
@@ -645,7 +823,12 @@ print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in 
         return str(path) if WINDOWS else "Z:" + str(path)
 
     def open_studio(self):
-        """Opens CharaStudio, or leaves it to the user. Returns what to tell them while it opens."""
+        """Opens CharaStudio, or leaves it to the user. The one that is open already is used. Returns what to tell them meanwhile."""
+        if studio_is_old(self.game, self.source.catalog()["parts"]):
+            self.wait_closed("CharaStudio was opened before its plugins were updated.")
+        self.used_studio = True
+        if running("CharaStudio"):
+            return "With the CharaStudio that you have open"
         command = self.choice.get("studio_command", "").strip()
         if WINDOWS:
             subprocess.Popen([str(self.game / "CharaStudio.exe")], cwd=self.game)
@@ -665,10 +848,15 @@ print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in 
         shutil.rmtree(self.job, ignore_errors=True)
         self.job.mkdir(parents=True)
         self.before = set((self.game / "Export_PMX").glob("*"))
-        (self.job / "job.json").write_text(json.dumps({
+        job = {
             "card": self.in_game(self.choice["card"]) if character else "", "poses": bool(poses), "animations": "animations" in self.ticked, "maps": "maps" in self.ticked,
-            "translate": True, "poseFiles": "|".join(poses), "fps": 30, "maxSeconds": 60}), encoding="utf-8")
-        names = {"starting": self.open_studio(), "character": "Adding the character", "model": "Exporting the character for Blender",
+            "translate": True, "poseFiles": "|".join(poses), "fps": 30, "maxSeconds": 60}
+        already, opening = running("CharaStudio"), self.open_studio()
+        already = already and running("CharaStudio")
+        self.recording = True
+        self.answer("job.json", job)
+        names = {"starting": opening, "scene": "Your CharaStudio has a scene open. Save it and start an empty one, and this goes on by itself",
+                 "character": "Adding the character", "model": "Exporting the character for Blender",
                  "poses": "Poses", "animations": "Animations", "maps": "Maps"}
         asked = {"choose": self.ask_animations, "choose maps": self.ask_maps}
         started = seen = time.monotonic()
@@ -695,6 +883,8 @@ print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in 
                 self.say(f"{names.get(phase, phase)} · {state['text']}", state["done"], state["total"])
             else:
                 self.say(names.get(phase, "Starting"))
+            if already and time.monotonic() - started > 300 and (self.job / "job.json").exists():
+                raise Stop("Your CharaStudio did not answer. Close it and try again")
             if running("CharaStudio"):
                 seen = time.monotonic()
             elif time.monotonic() - seen > (600 if phase == "starting" else 20) and time.monotonic() - started > 60:
@@ -705,7 +895,32 @@ print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in 
             if not new:
                 raise Stop("The character was not exported")
             self.export = max(new, key=lambda f: f.stat().st_mtime)
+        self.unsign()
         self.say("Ready")
+
+    def sign(self):
+        """While CharaStudio records, the Blenders that want a character from it wait for their turn (Turn, in KKBridge's drop.py).
+        False if one of them has it."""
+        file = self.game / "BepInEx" / "plugins" / "KKBridge" / "blender" / "owner.json"
+        try:
+            if not file.is_file() or time.time() - file.stat().st_mtime > 30:
+                file.write_text(json.dumps({"id": KEY[:16]}), encoding="utf-8")
+            elif json.loads(file.read_text(encoding="utf-8")).get("id") == KEY[:16]:
+                os.utime(file)
+            else:
+                return False
+        except (OSError, ValueError):
+            pass                # without KKBridge there is nobody to wait
+        return True
+
+    def unsign(self):
+        self.recording = False
+        file = self.game / "BepInEx" / "plugins" / "KKBridge" / "blender" / "owner.json"
+        try:
+            if json.loads(file.read_text(encoding="utf-8")).get("id") == KEY[:16]:
+                file.unlink()
+        except (OSError, ValueError):
+            pass
 
     def ask(self, kind, groups):
         """Shows the page a list of the game and waits: {key: missing ids} of what the user ticks."""
@@ -716,11 +931,16 @@ print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in 
         self.picked.clear()
         self.groups, self.choosing = [{**g, "missing": len(g["missing"])} for g in groups], kind
         self.now["state"] = "choose"
+        self.unsign()                   # CharaStudio does nothing until it is ticked, and that can take an hour
         while not self.picked.wait(0.5):
             if self.cancelled:
                 (self.job / "cancel").touch()
             self.say(f"Tick the {kind} you want")
         self.now["state"], self.groups = "working", None
+        while not self.sign():
+            self.say("CharaStudio is making something for Blender. This goes on when it finishes")
+            time.sleep(0.5)
+        self.recording = True
         return {key: lacks[key] for key in self.choice["groups"] if key in lacks}
 
     def answer(self, name, data):
@@ -753,11 +973,23 @@ print('KKBPPLUS ' + json.dumps([module for module, _ in addons if module not in 
         self.clean()
         self.say("Ready")
 
-    def add_library(self, library):
+    def add_library(self, library, catalog=""):
+        """An open Blender has its own preferences in memory, and would save them over ours. So KKBP adds the library there
+        itself (library_news.py), from a file left beside the preferences: now, or the next time that Blender opens."""
         self.say("Adding the library to Blender")
         if running("blender"):
-            note = f"Blender is open, so the library was not added to it. In Preferences, File Paths, Asset Libraries, add {library}"
-            self.notes += [note] * (note not in self.notes)
+            news = Path(self.ask_blender("print('KKBPPLUS ' + json.dumps(bpy.utils.user_resource('CONFIG', create=True)))")) / NEWS
+            fresh = news.with_suffix(".new")
+            fresh.write_text(json.dumps({"library": str(library), "catalog": catalog, "addons": self.added}), encoding="utf-8")
+            os.replace(fresh, news)
+            for _ in range(20):
+                if not news.exists():
+                    break
+                self.say("Adding the library to the Blender that you have open")
+                time.sleep(0.5)
+            late = "Your open Blender has not added the library KKBP Plus yet: it will when it is free, or when you open it again"
+            note = late if news.exists() else "The library KKBP Plus is in the Blender that you have open"
+            self.notes = [n for n in self.notes if n not in (late, note)] + [note]
         else:
             self.ask_blender(f"""
 libraries, folder = bpy.context.preferences.filepaths.asset_libraries, {str(library)!r}
@@ -777,15 +1009,19 @@ print('KKBPPLUS 1')""")
         return worker
 
     def outfits(self):
-        """The clothes files of the game. CharaStudio is not needed until one is dropped on a character."""
-        library = Path(self.choice["library"]).expanduser()
-        result = self.make_library(self.bridge_worker(), {
-            "library": str(library), "stop": str(self.temp / "stop"), "clothes": str(self.game / "UserData" / "coordinate"),
-            "only": self.choice.get("clothes")})
+        """The clothes files that were chosen. CharaStudio makes them in 3D now; or only their cards are kept, and it makes one
+        when it is dropped on a character."""
+        library, worker = Path(self.choice["library"]).expanduser(), self.bridge_worker()
+        settings = {"library": str(library), "stop": str(self.temp / "stop"), "clothes": str(self.game / "UserData" / "coordinate"),
+                    "only": self.choice.get("clothes")}
+        if self.choice.get("clothes_shelf") == "cards":
+            result = self.make_library(worker, settings)
+        else:
+            result = self.with_studio(worker, {**settings, "hair": "OWN" if self.choice.get("hair") == "OWN" else "MATCH"})
         self.notes += [f"{count(len(result['made']), 'outfit')} added to the library"] * bool(result["made"])
         self.notes += [f"Not added, {line}" for line in result["failed"]]
         if result["made"]:
-            self.add_library(library)
+            self.add_library(library, "Outfits")
         self.say("Ready" if result["made"] else "Nothing new")
 
     def chara_cards(self):
@@ -796,17 +1032,22 @@ print('KKBPPLUS 1')""")
         self.notes += [f"{count(len(result['made']), 'chara card')} added to the library"] * bool(result["made"])
         self.notes += [f"Not added, {line}" for line in result["failed"]]
         if result["made"]:
-            self.add_library(library)
+            self.add_library(library, "Chara cards")
         self.say("Ready" if result["made"] else "Nothing new")
 
     def characters(self):
         """The cards that were chosen: CharaStudio exports them one by one, and KKBP imports them for the library."""
-        library, worker = Path(self.choice["library"]).expanduser(), self.bridge_worker()
-        for _ in range(120):                    # the one that made the poses is closing
-            if not running("CharaStudio"):
-                break
-            self.say("Waiting for CharaStudio to close")
-            time.sleep(0.5)
+        library = Path(self.choice["library"]).expanduser()
+        result = self.with_studio(self.bridge_worker(), {
+            "library": str(library), "stop": str(self.temp / "stop"), "cards": self.choice["characters"], "outfits": self.choice.get("outfits")})
+        if not result["made"]:
+            raise Stop(". ".join(result["failed"]) or "No character was made")
+        self.notes += result["made"] + [f"Not made: {line}" for line in result["failed"]]
+        self.add_library(library, "Characters")
+        self.say("Ready")
+
+    def with_studio(self, worker, settings):
+        """make_library for what CharaStudio exports. It ends if CharaStudio is closed."""
         opening = self.open_studio()
         began, seen, was_open = time.monotonic(), time.monotonic(), False
 
@@ -816,15 +1057,7 @@ print('KKBPPLUS 1')""")
                 seen, was_open = time.monotonic(), True
             elif time.monotonic() - seen > (20 if was_open else 600) and time.monotonic() - began > 60:
                 raise Stop("CharaStudio was closed before it finished" if was_open else "CharaStudio did not open")
-        result = self.make_library(worker, {
-            "library": str(library), "stop": str(self.temp / "stop"), "cards": self.choice["characters"], "outfits": self.choice.get("outfits")},
-            quiet=opening, watch=watch)
-        if not result["made"]:
-            raise Stop(". ".join(result["failed"]) or "No character was made")
-        self.notes += result["made"] + [f"Not made: {line}" for line in result["failed"]]
-        self.notes.append("CharaStudio is still open. You can close it, or keep it to put clothes on your characters")
-        self.add_library(library)
-        self.say("Ready")
+        return self.make_library(worker, settings, quiet=opening, watch=watch)
 
     def make_library(self, worker, settings, *before, quiet="", watch=lambda: None):
         """Runs one of the add-ons' library workers and returns what it says at the end. quiet: what to tell while it says
@@ -914,6 +1147,7 @@ class Page(BaseHTTPRequestHandler):
     work = None
     inventory = None
     pictures = {"/card": [], "/outfit": []}
+    have = ("", {})             # a game and its cards, when something is dropped
     over = threading.Event()
     close = over.set
 
@@ -945,6 +1179,10 @@ class Page(BaseHTTPRequestHandler):
             return self.send((HERE / "page.html").read_bytes().replace(b"__KEY__", KEY.encode()), "text/html; charset=utf-8")
         if url.path in FILES and (HERE / url.path[1:]).is_file():
             return self.send((HERE / url.path[1:]).read_bytes(), FILES[url.path])
+        if url.path == "/map" and hasattr(Page.work, "job"):
+            file = Page.work.job / "map-pictures" / f"{int(urllib.parse.parse_qs(url.query)['i'][0])}.jpg"
+            if file.is_file():
+                return self.send(file.read_bytes(), "image/jpeg")
         if url.path in Page.pictures:
             files, i = Page.pictures[url.path], int(urllib.parse.parse_qs(url.query)["i"][0])
             return self.send(card_picture(files[i]) if 0 <= i < len(files) else b"", "image/png")
@@ -954,12 +1192,15 @@ class Page(BaseHTTPRequestHandler):
         if not self.allowed():
             return self.send({"error": "not allowed"}, code=403)
         try:
-            asked = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-            self.send(getattr(self, "on_" + urllib.parse.urlparse(self.path).path.strip("/"))(asked))
+            url, data = urllib.parse.urlparse(self.path), self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            if url.path == "/keep":
+                return self.send(self.keep({k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}, data))
+            self.send(getattr(self, "on_" + url.path.strip("/"))(json.loads(data or b"{}")))
         except Stop as error:
+            Log.write(f"{self.path.partition('?')[0]}: {error}")
             self.send({"error": str(error)})
         except Exception as error:
-            traceback.print_exc()
+            Log.error(error)
             self.send({"error": f"{type(error).__name__}: {error}"})
 
     def on_start(self, _):
@@ -1016,10 +1257,25 @@ class Page(BaseHTTPRequestHandler):
         root = Path(asked["path"]) / "UserData" / "coordinate"
         found = listed(root)
         Page.pictures["/outfit"] = [file for file, _folder in found]
-        kept = {(entry["file"], entry["size"]) for entry in read_index(Path(asked["library"]).expanduser() / "Outfits" / "outfits.json").values()} if asked.get("library") else ()
+        kept = {(entry["file"], entry["size"]): entry for entry in read_index(Path(asked["library"]).expanduser() / "Outfits" / "outfits.json").values()} if asked.get("library") else {}
         names = [f.relative_to(root).as_posix() for f in Page.pictures["/outfit"]]
-        return [{"i": i, "path": name, "name": coordinate_name(f), "folder": folder, "there": (name, f.stat().st_size) in kept}
+        return [{"i": i, "path": name, "name": coordinate_name(f), "folder": folder,
+                 "there": (size := (name, f.stat().st_size)) in kept, "ready": bool(kept.get(size, {}).get("ready"))}
                 for i, ((f, folder), name) in enumerate(zip(found, names))]
+
+    def on_dropped(self, asked):
+        """What each dropped file is. marks: what comes after the picture of each one, in latin-1"""
+        Page.have = asked["game"], by_size(asked["game"])
+        return [card_kind(mark.encode("latin-1")) for mark in asked["marks"]]
+
+    def keep(self, asked, data):
+        """One dropped card, whole. Returns its path as on_cards and on_outfits give it."""
+        if not check_game(asked["game"])["ok"]:
+            raise Stop("Choose the folder of your Koikatsu")
+        if Page.have[0] != asked["game"]:
+            Page.have = asked["game"], by_size(asked["game"])
+        kind, file = keep_card(asked["game"], asked["name"], data, Page.have[1])
+        return {"kind": kind, "path": str(file) if kind == "character" else file.relative_to(Path(asked["game"]) / "UserData" / "coordinate").as_posix()}
 
     def on_folder(self, asked):
         """The folders inside one, to choose it in the page."""
@@ -1040,7 +1296,7 @@ class Page(BaseHTTPRequestHandler):
         for answer in (game, blender):
             if not answer["ok"]:
                 raise Stop(answer["text"])
-        if {"poses", "animations", "maps", "characters"} & set(asked["parts"]) and game["missing"]:
+        if ({"poses", "animations", "maps", "characters"} & set(asked["parts"]) or "outfits" in asked["parts"] and asked.get("clothes_shelf") != "cards") and game["missing"]:
             raise Stop("Your Koikatsu needs " + " and ".join(game["missing"]))
         if {"poses", "animations"} & set(asked["parts"]):
             if not Path(asked.get("card") or "").is_file():
@@ -1053,6 +1309,22 @@ class Page(BaseHTTPRequestHandler):
             Page.inventory = Inventory(Page.source, *wanted)        # after another installation it is different
         Page.work = Work(Page.source, asked, Page.inventory)
         return {}
+
+    def on_open(self, _):
+        """Which programs are open now."""
+        return {"studio": running("CharaStudio"), "blender": running("blender")}
+
+    def on_log(self, _):
+        """Opens the folder of the logs, with the one of today inside."""
+        if Log.file is None or not Log.file.is_file():
+            raise Stop("There is no log: the folder of the launcher cannot be written")
+        folder = Log.file.parent
+        environment = {k: v for k, v in os.environ.items() if k not in ("LD_LIBRARY_PATH", "QT_PLUGIN_PATH")}
+        if WINDOWS:
+            subprocess.Popen(["explorer", "/select,", str(Log.file)])
+        else:
+            subprocess.Popen(["xdg-open", str(folder)], env=environment, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"file": str(Log.file)}
 
     def on_state(self, _):
         return Page.work.view() if Page.work else {}
@@ -1126,8 +1398,9 @@ def renewed():
     try:
         runpy.run_path(str(file), run_name="__main__")
         return True
-    except Exception:           # a broken update never leaves the user without a launcher
-        traceback.print_exc()
+    except Exception as error:  # a broken update never leaves the user without a launcher
+        Log.start()
+        Log.error(error)
         del os.environ[INSIDE]
         return False
 
@@ -1138,6 +1411,8 @@ def main():
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--no-window", action="store_true")
     options = parser.parse_args()
+    if Log.file is None:
+        Log.start()
     inside = Path(getattr(sys, "_MEIPASS", HERE.parent)) / "dist"       # the parts that came with the launcher
     if options.source or not (HERE / "source.txt").is_file():
         Page.source = Source(options.source or str(inside))

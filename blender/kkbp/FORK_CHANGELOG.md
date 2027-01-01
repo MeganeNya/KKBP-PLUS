@@ -1,5 +1,16 @@
 # Changes of the fork
 
+## 9.8.3
+
+### Changed
+- An import opens and saves each texture of the clothes once. It was three times, and with the same result.
+- An outfit for the KKBridge library leaves out the expressions of the face, which nobody sees there: about half the time.
+
+## 9.8.2
+
+### Added
+- The library that the KKBP Plus launcher makes is added to the Blender that is open, without closing it.
+
 ## 9.8.1
 
 ### Added

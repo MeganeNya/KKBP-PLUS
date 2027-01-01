@@ -1,6 +1,7 @@
-// Job mode: the KKBP Plus launcher leaves UserData/KKBP_Plus/job.json and opens CharaStudio. Studio then adds the
-// character of the job, exports it for Blender (its rig is needed there), applies the static poses, records the
-// animations the user ticked and closes. Without a job file nothing of this runs.
+// Job mode: the KKBP Plus launcher leaves UserData/KKBP_Plus/job.json, and opens CharaStudio if it is not open. Studio
+// then adds the character of the job, exports it for Blender (its rig is needed there), applies the static poses, records
+// the animations the user ticked and leaves the scene empty. It stays open, for the next job. Without a job file nothing of
+// this runs. In a CharaStudio that was already open, the job waits until the scene is empty: nothing of the user is lost.
 //
 //   job.json     what to do (launcher)            groups.json  the animations this game has (Studio)
 //   go.json      the groups the user ticked       state.json   what Studio is doing, read by the launcher
@@ -52,9 +53,31 @@ public sealed partial class StudioPoses
     HashSet<string> _poseFiles;         // the same with files
     float _stateWritten;
 
+    bool _jobBusy;
+    float _nextJobLook;
+
     void Start()
     {
-        if (File.Exists(JobPath("job.json"))) StartCoroutine(RunJob());
+        Application.runInBackground = true;     // the launcher is the window in front
+        if (File.Exists(JobPath("job.json"))) TakeJob(true);
+    }
+
+    void WatchJob()
+    {
+        if (_jobBusy || _running || Time.unscaledTime < _nextJobLook) return;
+        _nextJobLook = Time.unscaledTime + 1f;
+        if (File.Exists(JobPath("job.json"))) TakeJob(false);
+    }
+
+    void TakeJob(bool opening)
+    {
+        _jobBusy = true;
+        StartCoroutine(RunJob(opening));
+    }
+
+    static bool SceneIsEmpty
+    {
+        get { var studio = Singleton<Studio.Studio>.Instance; return studio.dicObjectCtrl.Count == 0 && studio.sceneInfo.map == -1; }
     }
 
     void State(string phase, int done, int total, string text)
@@ -74,22 +97,45 @@ public sealed partial class StudioPoses
 
     static bool Cancelled { get { return File.Exists(JobPath("cancel")); } }
 
-    IEnumerator RunJob()
+    IEnumerator RunJob(bool opening)
     {
         Job job = null;
         string error = null;
+        _jobError = null;
         try
         {
             job = JsonUtility.FromJson<Job>(File.ReadAllText(JobPath("job.json")));
             File.Delete(JobPath("job.json"));       // a crash must not start it again the next time
         }
         catch (Exception e) { error = "The job file could not be read: " + e.Message; }
-        if (error != null) { State("error", 0, 0, error); yield break; }
+        if (error != null) { State("error", 0, 0, error); _jobBusy = false; yield break; }
 
         State("starting", 0, 0, "CharaStudio is opening");
         while (Studio.Studio.Instance == null || Singleton<Studio.Info>.Instance == null || !Singleton<Studio.Info>.Instance.isLoadList) yield return null;
-        yield return new WaitForSeconds(2f);
+        yield return new WaitForSeconds(opening ? 2f : 0.2f);
+        if (!opening && !SceneIsEmpty)
+        {
+            State("scene", 0, 0, "");
+            while (!SceneIsEmpty && !Cancelled) yield return new WaitForSeconds(0.5f);
+        }
+        bool touched = !Cancelled;              // from here on, what is in the scene is of the job
+        if (touched) yield return StartCoroutine(DoJob(job));
+        _poseFolders = _poseFiles = null;       // the export by hand is of all of them again
+        if (touched)
+        {
+            Singleton<Studio.Studio>.Instance.InitScene(false);
+            for (int i = 0; i < 10; i++) yield return null;
+        }
+        _jobBusy = false;
+        if (_jobError != null) State("error", 0, 0, _jobError);
+        else State(Cancelled ? "cancelled" : "done", 1, 1, "");
+    }
 
+    string _jobError;
+
+    IEnumerator DoJob(Job job)
+    {
+        string error = null;
         Studio.OCIChar chara = null;
         if (job.card.Length > 0)
         {
@@ -100,14 +146,14 @@ public sealed partial class StudioPoses
             }
             catch (Exception e) { error = "The character could not be loaded: " + e.Message; }
             if (error == null && chara == null) error = "The character could not be loaded: " + job.card;
-            if (error != null) { State("error", 0, 0, error); yield break; }
+            if (error != null) { _jobError = error; yield break; }
             for (int i = 0; i < 30; i++) yield return null;
 
             State("model", 0, 0, "Exporting the character for Blender");
             IEnumerator export = null;
             try { export = ModelExport(chara.charInfo); }
             catch (Exception e) { error = e.Message; }
-            if (error != null) { State("error", 0, 0, error); yield break; }
+            if (error != null) { _jobError = error; yield break; }
             yield return StartCoroutine(export);
         }
 
@@ -145,11 +191,14 @@ public sealed partial class StudioPoses
         {
             try { Type type; SceneryExport(out type); }
             catch (Exception e) { error = e.Message; }
-            if (error != null) { State("error", 0, 0, error); yield break; }
+            if (error != null) { _jobError = error; yield break; }
             maps = Maps(job.translate);
             WriteMaps(maps);
             State("choose maps", 0, 0, "Tick the maps in the launcher");
+            _picturing = true;
+            StartCoroutine(WriteMapPictures(maps));         // they arrive while the user looks at the list
             yield return StartCoroutine(Answered("go-maps.json"));
+            while (_picturing) yield return null;
             if (!Cancelled)
             {
                 var ticked = new HashSet<string>(JsonUtility.FromJson<GoMaps>(File.ReadAllText(JobPath("go-maps.json"))).maps.Split('|'));
@@ -158,9 +207,6 @@ public sealed partial class StudioPoses
         }
         if (groups != null && !Cancelled) yield return StartCoroutine(ExportAnimations(chara, groups.Where(g => g.items.Count > 0).ToList(), job));
         if (maps != null && maps.Count > 0 && !Cancelled) yield return StartCoroutine(ExportMaps(maps));
-        State(Cancelled ? "cancelled" : "done", 1, 1, "");
-        yield return new WaitForSeconds(1f);
-        Singleton<Manager.Scene>.Instance.GameEnd(false);
     }
 
     static IEnumerator Answered(string file)

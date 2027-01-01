@@ -92,6 +92,8 @@ def studio():
         state("choose")
         asked.append(answered("go.json"))
     (job / "maps.json").write_text(json.dumps(MAPS, ensure_ascii=False), encoding="utf-8")
+    (job / "map-pictures").mkdir()
+    (job / "map-pictures" / "5.jpg").write_bytes(picture())        # the others have none
     state("choose maps")
     ticked = [int(key) for key in answered("go-maps.json")["maps"].split("|") if key]
     asked.append(ticked)
@@ -118,6 +120,7 @@ def work(ticked, *answers, card=""):
     for kind, groups in answers:
         while not ((view := made.view())["groups"] and view["choosing"] == kind) and not made.error:
             time.sleep(0.05)
+        assert made.error or view["pictures"] == (["5"] if kind == "maps" else []), view["pictures"]
         made.choice["groups"] = groups
         made.picked.set()
     while not (made.finished or made.error):

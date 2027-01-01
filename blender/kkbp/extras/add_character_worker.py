@@ -20,6 +20,7 @@ import bpy
 CAPA = 'kkbp_capa'          # collection: [exclude, hide_viewport] in the view layer
 OCULTO = 'kkbp_oculto'      # object: hidden (eye icon) in the view layer
 IMPORT_DIR = 'kkbp_import_dir'
+ONLY_CLOTHES = 'kkbp_only_clothes'  # as in game_colours.py
 OPTIONS = 'kkbp_import_options'   # scene of the saved .blend: the options it was imported with
 
 
@@ -84,6 +85,9 @@ def main():
             except KeyError:
                 raise RuntimeError('MMD Tools is missing in the importing Blender. Enable it to read the PMX.')
             kkbp = scene.kkbp
+            if wanted.pop(ONLY_CLOTHES, False):     # an outfit for the library: nobody will see its face
+                scene[ONLY_CLOTHES] = True
+                wanted['face_control'] = False
             for key, value in wanted.items():
                 try:
                     setattr(kkbp, key, value)

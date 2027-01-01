@@ -6,9 +6,12 @@ settings.json: library (folder), state (the file where the progress goes), stop 
 and what to make, one of the three:
     cards ([character cards]) and outfits ([slots], or null for the one that each card wears): the same as the panel
         "Export several cards" (export_cards.py). CharaStudio can still be opening: it waits for it.
-    clothes (folder UserData/coordinate): each clothes file is <library>/Outfits/<name>.blend, a collection that only has the
-        picture of the file and where it is. Dropped on a character, CharaStudio puts it on (dress.py).
+    clothes (folder UserData/coordinate): each clothes file is <library>/Outfits/<name>.blend.
         only: the ones that were chosen, as they are inside that folder. Without it, all.
+        hair: MATCH or OWN. The clothes are made in 3D on an average body, with CharaStudio, and a character wears them in
+            seconds (ready_clothes.py): its hair in the colours of the character, or in the ones of the outfit.
+        Without hair, a collection that only has the picture of the file and where it is. Dropped on a character, CharaStudio
+        puts it on (dress.py).
     chara (folder UserData/chara) and only ([character cards]): the same with the cards, in <library>/Chara cards. Dropped on
         a scene, it is the same as dropping the card (drop.py).
 """
@@ -22,10 +25,10 @@ import traceback
 import bpy
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
-from kkbridge_blender import character_library as store, dress, drop, export_cards  # noqa: E402
+from kkbridge_blender import character_library as store, dress, drop, export_cards, ready_clothes  # noqa: E402
 
 OPENING = 1200.0                    # seconds that CharaStudio has to open and answer
-CATALOG, INDEX = "Outfits", "outfits.json"
+CATALOG, INDEX = dress.SHELF, dress.SHELF_INDEX
 CHARAS, CHARAS_INDEX = "Chara cards", "cards.json"
 
 
@@ -44,15 +47,58 @@ class Progress:
                 self.last = None
 
 
-def characters(settings, progress):
-    drop.ANSWER = OPENING
+def new_batch(kind, settings, count):
     options = bpy.context.scene.kkbp
     adder = export_cards.open_scene.add_character_module()
-    batch = export_cards.Batch(len(settings["cards"]), Path(settings["library"]),
-                               {key: getattr(options, key) for key in adder.SETTINGS if hasattr(options, key)}, keep=settings.get("keep", False))
+    batch = kind(count, Path(settings["library"]), {key: getattr(options, key) for key in adder.SETTINGS if hasattr(options, key)},
+                 keep=settings.get("keep", False))
     batch.library.mkdir(parents=True, exist_ok=True)
+    return batch
+
+
+def characters(settings, progress):
+    batch = new_batch(export_cards.Batch, settings, len(settings["cards"]))
     export_cards.queue(bpy.context, batch, settings["cards"], settings["outfits"], [])
-    stop, stopped, total = Path(settings["stop"]), False, 2 * batch.total
+    return work(settings, progress, batch)
+
+
+class Clothes(export_cards.Batch):
+    """Clothes files on the average body: each one is an outfit of the library."""
+    listed = False
+
+    def __init__(self, count, library, settings, keep=True):
+        super().__init__(count, library, {**settings, "kkbp_only_clothes": True}, keep)      # KKBP leaves out what only a face needs
+
+    def asset(self, item, result):
+        file = Path(item["outfits"][0][1])
+        inside = file.relative_to(self.root)
+        return ready_clothes.__file__, {
+            "collection": result["collection"], "name": item["name"], "folder": str(item["folder"]), "library": str(self.library),
+            "file": str(file), "inside": inside.as_posix(), "catalog": "/".join((CATALOG, *inside.parts[:-1])), "mode": self.hair}
+
+
+def ready_outfits(settings, progress, root, files):
+    index = store.read_index(Path(settings["library"]) / CATALOG / INDEX)
+    have = {(entry["file"], entry["size"]) for name, entry in index.items() if entry.get("ready") and (Path(settings["library"]) / CATALOG / name).is_file()}
+    files = [file for file in files if (file.relative_to(root).as_posix(), file.stat().st_size) not in have]
+    batch = new_batch(Clothes, settings, len(files))
+    batch.root, batch.hair = root, settings["hair"]
+    for file in files:
+        item = {"name": file.stem, "batch": batch}
+        try:
+            item["name"] = export_cards.coordinate_name(file)
+            game = drop.game_of(file, bpy.context)
+            if game is None:
+                raise ValueError("the folder of the game was not found")
+            drop.Work.add(card=dress.MANNEQUIN, root=game, several=True, outfits=[(0, str(file), item["name"])], **item)
+        except (ValueError, OSError) as error:
+            batch.end(item, error)
+    return work(settings, progress, batch)
+
+
+def work(settings, progress, batch):
+    drop.ANSWER = OPENING
+    stop, stopped, total, shelved, since = Path(settings["stop"]), False, 2 * batch.total, None, 0
     while not batch.finished:
         if stop.exists() and not stopped:
             stopped = True
@@ -64,7 +110,10 @@ def characters(settings, progress):
         if item and item.get("stage") == "studio" and not (item["talk"] / "status.json").is_file() and not batch.exported:
             text = ""                                   # CharaStudio is still opening
         else:
-            text = ". ".join(part for part in (drop.Work.message if item else "", f'Library: {shelf["name"]}' if shelf else "") if part)
+            if shelf is not shelved:
+                shelved, since = shelf, time.monotonic()
+            making = shelf and f'{shelf["name"]}: CharaStudio has finished. Now Blender puts it together, 1 or 2 minutes… {int(time.monotonic() - since)} s'
+            text = ". ".join(part for part in (drop.Work.message if item else "", making) if part)
         progress.say("library", batch.exported + len(batch.lines), total, text)
         time.sleep(0.5)
     return {"made": [line for good, line in batch.lines if good], "failed": [line for good, line in batch.lines if not good]}
@@ -73,6 +122,8 @@ def characters(settings, progress):
 def outfits(settings, progress):
     root, only = Path(settings["clothes"]), settings.get("only")
     files = [file for file in sorted(root.rglob("*.png")) if only is None or file.relative_to(root).as_posix() in only]
+    if settings.get("hair"):
+        return ready_outfits(settings, progress, root, files)
     return shelve(settings, progress, root, files, CATALOG, INDEX,
                   lambda file, inside: {"name": export_cards.coordinate_name(file), "tag": "Outfit", "key": dress.CLOTHES, "inside_key": dress.INSIDE,
                                         "about": "Drop it on a character, with CharaStudio open", "entry": {"file": inside.as_posix()}, "group": inside.parts[:-1]})

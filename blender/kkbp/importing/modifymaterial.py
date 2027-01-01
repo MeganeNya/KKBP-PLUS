@@ -22,7 +22,7 @@
 import bpy
 from pathlib import Path
 from .. import common as c
-from ..extras import bad_bakes
+from ..extras import bad_bakes, game_colours
 
 class modify_material(bpy.types.Operator):
     bl_idname = "kkbp.modifymaterial"
@@ -327,6 +327,11 @@ class modify_material(bpy.types.Operator):
         files.extend(list(file_dir.rglob('cf_t_gageye_*.png')))
         files.extend(list(file_dir.rglob('*_EXPR.png')))
 
+        #an outfit for the library leaves the skin out, and its pictures are the largest
+        if bpy.context.scene.get(game_colours.ONLY_CLOTHES):
+            files = [file for file in files if not (file.parent.name in ('pre_light', 'pre_dark') and file.parent.parent == file_dir
+                                                    and file.name.startswith(('cf_m_body', 'cf_m_face')))]
+
         for file in files:
             bpy.ops.image.open(filepath=str(file), use_udim_detecting=False)
             try:
@@ -342,7 +347,8 @@ class modify_material(bpy.types.Operator):
                 if done:
                     c.kklog(bad_bakes.message(done, lost), 'warn')
                     bpy.context.scene['kkbp_import_note'] = bad_bakes.message(done, lost)
-                if solid := bad_bakes.solid_hair(file_dir):
+                solid = game_colours.at_import(file_dir, files)
+                if solid := solid + bad_bakes.solid_hair(file_dir, game_colours.samples):
                     c.kklog('Hair that was half transparent, now solid: ' + ', '.join(solid))
             except Exception as error:
                 c.kklog('The textures of this export could not be checked: ' + str(error), 'warn')

@@ -1,6 +1,6 @@
 # Help
 
-Look for what happens to you. If it is not here, [open an issue](../../../issues) with what you did, what Blender or CharaStudio said, and your versions.
+Look for what happens to you. If it is not here, [open an issue](../../../issues) with what you did, what Blender or CharaStudio said, and your versions. If it happened in the launcher, add [its log](launcher.md#if-something-goes-wrong-the-log).
 
 ## Installing
 
@@ -9,6 +9,8 @@ Look for what happens to you. If it is not here, [open an issue](../../../issues
 | There is no KKBP or KKBridge tab | The sidebar is closed, or the add-on is off | Press **N** on the 3D view. If the tabs are not there, enable them in **Edit > Preferences > Add-ons** |
 | KKBP gives errors when it is enabled | The original KKBP is also on | Turn the original off |
 | *MMD Tools is not installed* or *is missing* when I import | It is the add-on that reads the model of the character | Install **[MMD Tools](https://extensions.blender.org/add-ons/mmd-tools/)** from **Edit > Preferences > Get Extensions**. The characters that were already in your files do not need it |
+| The launcher says *It could not finish* | It is written under it | Press **Open the log**. [What to do with it](launcher.md#if-something-goes-wrong-the-log) |
+| I do not see the library in Blender | The Asset Browser is looking at another library, or Blender has an older KKBP | Choose **KKBP Plus** in the list of libraries of the Asset Browser. If it is not there, close Blender and open it again |
 | The buttons are not in CharaStudio | The plugins are in another folder, or CharaStudio was open while they were installed | Close CharaStudio and install again. The DLLs go in `BepInEx/plugins` |
 | KKBridge does not find the game | It is not in a usual folder | Set `KKBP_GAME` to the folder where `CharaStudio.exe` is. Without it the materials get a general look |
 

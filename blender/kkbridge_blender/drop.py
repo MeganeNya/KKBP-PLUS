@@ -38,6 +38,7 @@ CHARA, CHARA_INSIDE = 'kkbridge_chara', 'kkbridge_chara_inside'     # on a card 
 DEFAULT_SCENE = {'Camera', 'Cube', 'Light'}
 # seconds: for CharaStudio to answer, to finish, of an old temporary, and that the last message stays at the bottom
 ANSWER, LIMIT, LEFTOVER, SHOWN = 8.0, 600.0, 86400.0, 12.0
+LOST = 25.0                         # seconds with neither the request nor an answer: it is asked again
 
 
 # ---------------------------------------------------------------- what the picture is
@@ -296,6 +297,52 @@ def opened(*_):
 
 # ---------------------------------------------------------------- bringing it
 
+class Turn:
+    """CharaStudio has one folder to talk with Blender, and there can be several: yours, and the one of the launcher. The one
+    that is talking signs the folder, and the others wait. The launcher signs it too while it records (launcher.py)."""
+    SIGN, GONE, DEAD = 'owner.json', 30.0, 180.0    # seconds without news: of who signed, and of CharaStudio
+    me = uuid.uuid4().hex
+
+    @staticmethod
+    def age(file):
+        try:
+            return time.time() - file.stat().st_mtime
+        except OSError:
+            return None
+
+    @classmethod
+    def take(cls, talk):
+        """Whether it is the turn of this Blender. It has to be asked for again and again, also to keep it."""
+        sign = talk / cls.SIGN
+        try:
+            with open(sign, 'x', encoding='utf-8') as file:
+                json.dump({'id': cls.me}, file)
+            return True
+        except FileExistsError:
+            pass
+        if gallery.read_json(sign).get('id') == cls.me:
+            os.utime(sign)
+            return True
+        if (cls.age(sign) or 0) > cls.GONE:         # that Blender was closed
+            sign.unlink(missing_ok=True)
+        return False
+
+    @classmethod
+    def free(cls, talk):
+        """Whether CharaStudio has nothing of another: a Blender with an older KKBridge does not sign."""
+        asked, answer = cls.age(talk / 'request.json'), cls.age(talk / 'status.json')
+        if asked is not None and asked < cls.GONE:
+            return False
+        if answer is None:
+            return True
+        return answer > (cls.DEAD if gallery.read_json(talk / 'status.json').get('state') == 'working' else 5)
+
+    @classmethod
+    def leave(cls, talk):
+        if gallery.read_json(talk / cls.SIGN).get('id') == cls.me:
+            (talk / cls.SIGN).unlink(missing_ok=True)
+
+
 class Work:
     """The cards and exports that were dropped, one after the other."""
     waiting = []                    # dicts: name, and card or folder
@@ -342,6 +389,8 @@ def step():
         redraw()
     except Exception as error:      # a character that fails does not stop the next ones
         item = Work.now
+        if item.get('talk'):
+            Turn.leave(item['talk'])
         if item.get('own'):
             Temporary.drop(item['folder'])
         Work.say(f'{item["name"]}: {error}', 'ERROR')
@@ -364,8 +413,7 @@ def step():
 def begin(item):
     if item.get('folder'):
         return import_stage(item)
-    card = item['card'].read_bytes()
-    item['md5'] = hashlib.md5(card).hexdigest()
+    item['md5'] = hashlib.md5(item['card'].read_bytes()).hexdigest()
     root, batch = item['root'], item.get('batch')
     saved = gallery.read_json(root / EXPORTS / CARDS).get(export_cards.key_of(item) if batch else item['md5'])
     if saved and (root / EXPORTS / saved / MODEL).is_file():
@@ -379,13 +427,30 @@ def begin(item):
         item['folder'], item['card_only'] = again, True
         return import_stage(item)
     Temporary.clean(root)
-    talk = item['talk'] = root / 'BepInEx/plugins/KKBridge/blender'
-    talk.mkdir(parents=True, exist_ok=True)
+    item['talk'] = root / 'BepInEx/plugins/KKBridge/blender'
+    item['talk'].mkdir(parents=True, exist_ok=True)
+    return stage_turn(item)
+
+
+def stage_turn(item):
+    """Ask CharaStudio for it, when it is not making something for another Blender."""
+    talk, batch, root = item['talk'], item.get('batch'), item['root']
+    if item.get('cancelled'):
+        Turn.leave(talk)
+        if batch:
+            raise RuntimeError('stopped')
+        Work.say(f'{item["name"]}: cancelled.')
+        return None
+    if not Turn.take(talk) or not Turn.free(talk):
+        Work.message = f'{item["name"]}: waiting, CharaStudio is making something for another Blender…'
+        return 'turn'
+    card, item['began'], item['missing'] = item['card'].read_bytes(), time.monotonic(), None
     lost = gallery.read_json(talk / 'status.json')      # Blender was closed before collecting it
     if lost.get('folder') and Path(lost['folder']).name not in Temporary.now:
         forget(root / EXPORTS / Path(lost['folder']).name)
     (talk / 'status.json').unlink(missing_ok=True)
     item['id'] = uuid.uuid4().hex
+    item.setdefault('asked', []).append(item['id'])
     (talk / 'card.png').write_bytes(card)
     request = {'id': item['id'], 'card': 'card.png'}
     if batch:
@@ -410,15 +475,33 @@ def begin(item):
 def clean_talk(item):
     for file in ('card.png', 'status.json', *(path.name for path in item['talk'].glob('clothes_*.png'))):
         (item['talk'] / file).unlink(missing_ok=True)
+    Turn.leave(item['talk'])
 
 
 def stage_studio(item):
+    Turn.take(item['talk'])
     answer = gallery.read_json(item['talk'] / 'status.json')
     waited = time.monotonic() - item['began']
+    request = item['talk'] / 'request.json'
+    if answer.get('id') in item['asked'] and answer['id'] != item['id']:
+        # It was not lost, only slow to answer: the second request would make the same thing again.
+        if gallery.read_json(request).get('id') == item['id']:
+            request.unlink(missing_ok=True)
+            item['id'] = answer['id']
     if answer.get('id') != item['id']:
-        if waited < ANSWER and not item.get('cancelled'):
+        # CharaStudio answers as soon as it takes the request, but with the disk busy that can be many seconds. Without
+        # request nor answer for longer than that, another Blender wrote over it.
+        waiting = request.is_file()
+        if waiting or not Turn.free(item['talk']):
+            item['missing'] = None
+        elif item['missing'] is None:
+            item['missing'] = time.monotonic()
+        elif time.monotonic() - item['missing'] > LOST and not item.get('cancelled') and item.setdefault('again', 0) < 5:
+            item['again'] += 1
+            return stage_turn(item)
+        if not item.get('cancelled') and (waited < ANSWER or not waiting and item.get('again', 0) < 5):     # nobody took it: it is closed
             return 'studio'
-        (item['talk'] / 'request.json').unlink(missing_ok=True)     # it must not start by surprise later
+        request.unlink(missing_ok=True)     # it must not start by surprise later
         clean_talk(item)
         if item.get('batch'):
             raise RuntimeError('stopped' if item.get('cancelled') else 'CharaStudio does not answer. Open it, on any scene, and export again.')

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Text;
 using BepInEx;
 using BepInEx.Configuration;
 using HarmonyLib;
@@ -16,7 +17,7 @@ using UObject = UnityEngine.Object;
 
 namespace KKBPStudio
 {
-    [BepInPlugin("codex.kkbp.studioexport", "KKBP Studio Export", "0.1.14")]
+    [BepInPlugin("codex.kkbp.studioexport", "KKBP Studio Export", "0.1.15")]
     [BepInDependency("kkbp.kkbpexporter")]
     [BepInProcess("CharaStudio.exe")]
     public class Plugin : BaseUnityPlugin
@@ -74,7 +75,12 @@ namespace KKBPStudio
                 if (bake.Length != 1) throw new Exception("KKBP's function that bakes _light and _dark was not found.");
                 harmony.Patch(bake[0], prefix: new HarmonyMethod(typeof(BakeIsolation).GetMethod("BeforeRender", BF)),
                     postfix: new HarmonyMethod(typeof(BakeIsolation).GetMethod("AfterRender", BF)));
+                harmony.Patch(BuilderType.GetMethod("ExportLightTexture", BF), prefix: new HarmonyMethod(typeof(Repeated).GetMethod("BeforeBake", BF)),
+                    postfix: new HarmonyMethod(typeof(Repeated).GetMethod("AfterBake", BF)));       // first: the face needs the whole list again
                 harmony.Patch(BuilderType.GetMethod("ExportLightTexture", BF), postfix: new HarmonyMethod(typeof(FaceWithoutEyeshadow).GetMethod("AfterBake", BF)));
+                harmony.Patch(BuilderType.GetMethod("WriteToTexture2D", BF), prefix: new HarmonyMethod(typeof(Repeated).GetMethod("BeforeTexture", BF)));
+                harmony.Patch(typeof(PmxExpoter).Assembly.GetType("PmxLib.TextureWriter", true).GetMethods(BF).Single(m => m.Name == "SaveTex"),
+                    prefix: new HarmonyMethod(typeof(Repeated).GetMethod("BeforeSave", BF)));
                 harmony.Patch(BuilderType.GetMethod("AddAccessory", BF),
                     transpiler: new HarmonyMethod(typeof(Plugin).GetMethod("RedirectAccessoryMeshes", BF)));
                 available = true;
@@ -472,6 +478,11 @@ namespace KKBPStudio
                             if (!next || failure != null) break;
                             yield return current;
                         }
+                        for (float until = Time.realtimeSinceStartup + 20f; failure == null && !Repeated.Copied();)    // KKBP writes in the background
+                        {
+                            if (Time.realtimeSinceStartup > until) { failure = "The textures of the repeated pieces could not be copied."; break; }
+                            yield return null;
+                        }
                         string message = (string)BuilderType.GetField("msg", BF).GetValue(builder);
                         if (!String.IsNullOrEmpty(message.Trim())) { failure = message; break; }
                     }
@@ -496,6 +507,7 @@ namespace KKBPStudio
                         catch (Exception e) { Logger.LogWarning(e); }
                     }
                     BakeIsolation.Current = null;
+                    Repeated.Clear();
                     try { if (isolation != null) isolation.Restore(); }
                     catch (Exception e) { Logger.LogError("Camera restore: " + e.Message); }
                     try { if (snapshot != null) snapshot.Restore(); }
@@ -519,7 +531,7 @@ namespace KKBPStudio
             }
             else
             {
-                File.WriteAllText(Path.Combine(lastFolder, "STUDIO_EXPORT.txt"), "KKBP Studio Export 0.1.14\nBackend KKBP Exporter 5.06; pose " + (freezePose ? "current" : "T-pose") + ".\nImport model.pmx of the main folder with KKBP in Blender.\n" +
+                File.WriteAllText(Path.Combine(lastFolder, "STUDIO_EXPORT.txt"), "KKBP Studio Export 0.1.15\nBackend KKBP Exporter 5.06; pose " + (freezePose ? "current" : "T-pose") + ".\nImport model.pmx of the main folder with KKBP in Blender.\n" +
                     "Outfits: " + String.Join(", ", list.Select(o => o.ToString("00")).ToArray()) + "\n" +
                     "Background of the _light and _dark textures: " + report + "\n");
                 status = clean ? "Export finished. Scene restored."
@@ -666,6 +678,178 @@ namespace KKBPStudio
                     working = false;
                 }
             }
+        }
+
+        // Hair made of accessories has the same lock up to twenty times, and KKBP drew and wrote the textures of every one, which
+        // was most of the time of an outfit. Now each different piece is made once and its files are copied for the others.
+        // Two pieces are the same one only with the same mesh, shader, keywords, colours, numbers and textures. Material Editor
+        // knows the names of all the properties; without it, or with any doubt, a piece is made as always.
+        static class Repeated
+        {
+            static readonly Dictionary<int, string> saved = new Dictionary<int, string>();                       // texture: its first file
+            static readonly List<KeyValuePair<string, string>> copies = new List<KeyValuePair<string, string>>();
+            static readonly Dictionary<Shader, List<KeyValuePair<string, char>>> ofShader = new Dictionary<Shader, List<KeyValuePair<string, char>>>();
+            static List<KeyValuePair<string, char>> names;      // name of a property: T texture, C colour, F number
+            static List<Renderer> all;
+            static List<KeyValuePair<Renderer, Renderer>> same; // a piece, and the one that is made instead
+            static Texture original;
+
+            static void BeforeBake(object __instance)
+            {
+                all = null; same = null;
+                if (Target == null) return;
+                try
+                {
+                    FieldInfo field = BuilderType.GetField("meshRenders", BF);
+                    var renders = (List<Renderer>)field.GetValue(__instance);
+                    // KKBP mixes in one file the materials that have the same name: those are left alone.
+                    var uses = new Dictionary<string, int>();
+                    foreach (var renderer in renders)
+                        foreach (string name in Names(__instance, renderer)) { int n; uses.TryGetValue(name, out n); uses[name] = n + 1; }
+                    string path = (string)BuilderType.GetField("savePath", BF).GetValue(__instance);
+                    var firsts = new Dictionary<string, Renderer>();
+                    var found = new List<KeyValuePair<Renderer, Renderer>>();
+                    foreach (var renderer in renders)
+                    {
+                        var mine = Names(__instance, renderer);
+                        if (mine.Count == 0 || mine.Any(n => uses[n] > 1 || File.Exists(path + "/pre_light/" + n + "_light.png"))) continue;
+                        string key = Key(renderer);
+                        if (key == null) continue;
+                        Renderer first;
+                        if (firsts.TryGetValue(key, out first)) found.Add(new KeyValuePair<Renderer, Renderer>(renderer, first));
+                        else firsts[key] = renderer;
+                    }
+                    if (found.Count == 0) return;
+                    var left = new HashSet<Renderer>(found.Select(pair => pair.Key));
+                    all = renders; same = found;
+                    field.SetValue(__instance, renders.Where(renderer => !left.Contains(renderer)).ToList());
+                }
+                catch (Exception e) { Debug.LogWarning("KKBP Studio Export: repeated pieces not looked for: " + e.Message); }
+            }
+
+            static void AfterBake(object __instance)
+            {
+                if (all == null) return;
+                BuilderType.GetField("meshRenders", BF).SetValue(__instance, all);
+                var made = (List<string>)BuilderType.GetField("lightDarkMaterials", BF).GetValue(__instance);
+                string path = (string)BuilderType.GetField("savePath", BF).GetValue(__instance);
+                foreach (var pair in same)
+                {
+                    List<string> mine = Names(__instance, pair.Key), first = Names(__instance, pair.Value);
+                    for (int i = 0; i < mine.Count; i++)
+                    {
+                        if (!made.Contains(first[i])) continue;         // KKBP does not make that one
+                        made.Add(mine[i]);
+                        foreach (string kind in new[] { "light", "dark" })
+                        {
+                            string from = path + "/pre_" + kind + "/" + first[i] + "_" + kind + ".png";
+                            if (File.Exists(from)) File.Copy(from, path + "/pre_" + kind + "/" + mine[i] + "_" + kind + ".png", true);
+                        }
+                    }
+                }
+                Debug.Log("KKBP Studio Export: " + all.Count + " pieces, " + same.Count + " of them repeated");
+                all = null; same = null;
+            }
+
+            static List<string> Names(object builder, Renderer renderer)
+            {
+                MethodInfo where = BuilderType.GetMethod("GetGameObjectPath", BF);
+                var cache = (Dictionary<string, List<string>>)BuilderType.GetField("smrMaterialsCache", BF).GetValue(builder);
+                List<string> found;
+                if (renderer == null || !cache.TryGetValue((string)where.Invoke(where.IsStatic ? null : builder, new object[] { renderer.gameObject }), out found)
+                    || found.Count != renderer.sharedMaterials.Length) return new List<string>();
+                return found;
+            }
+
+            static string Key(Renderer renderer)
+            {
+                var skinned = renderer as SkinnedMeshRenderer;
+                var filter = renderer.GetComponent<MeshFilter>();
+                Mesh mesh = skinned != null ? skinned.sharedMesh : filter != null ? filter.sharedMesh : null;
+                var block = new MaterialPropertyBlock();
+                renderer.GetPropertyBlock(block);
+                if (mesh == null || !block.isEmpty) return null;
+                var key = new StringBuilder();
+                key.Append(mesh.GetInstanceID()).Append('|').Append(skinned != null).Append('|').Append(renderer.gameObject.layer).Append('|')
+                    .Append(renderer.shadowCastingMode).Append('|').Append(renderer.receiveShadows).Append('|').Append(renderer.lightProbeUsage);
+                if (LightmapSettings.lightProbes != null && renderer.probeAnchor != null) key.Append('|').Append(renderer.probeAnchor.GetInstanceID());
+                foreach (var material in renderer.sharedMaterials)
+                {
+                    if (material == null) return null;
+                    var properties = Properties(material);
+                    if (properties == null) return null;
+                    key.Append("\n").Append(material.shader.GetInstanceID()).Append('|').Append(material.renderQueue).Append('|')
+                        .Append(String.Join(" ", material.shaderKeywords.OrderBy(k => k, StringComparer.Ordinal).ToArray()));
+                    foreach (var property in properties)
+                    {
+                        key.Append('|');
+                        if (property.Value == 'F') key.Append(material.GetFloat(property.Key).ToString("R"));
+                        else if (property.Value == 'C')
+                        {
+                            Vector4 colour = material.GetVector(property.Key);
+                            for (int i = 0; i < 4; i++) key.Append(colour[i].ToString("R")).Append(',');
+                        }
+                        else
+                        {
+                            Texture texture = material.GetTexture(property.Key);
+                            Vector2 offset = material.GetTextureOffset(property.Key), scale = material.GetTextureScale(property.Key);
+                            key.Append(texture == null ? 0 : texture.GetInstanceID()).Append(',').Append(offset.x.ToString("R")).Append(',').Append(offset.y.ToString("R"))
+                                .Append(',').Append(scale.x.ToString("R")).Append(',').Append(scale.y.ToString("R"));
+                        }
+                    }
+                }
+                return key.ToString();
+            }
+
+            static List<KeyValuePair<string, char>> Properties(Material material)
+            {
+                if (names == null)
+                {
+                    names = new List<KeyValuePair<string, char>>();
+                    Type editor = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name.EndsWith("MaterialEditor"))
+                        .Select(a => a.GetType("MaterialEditorAPI.MaterialEditorPluginBase")).FirstOrDefault(t => t != null);
+                    FieldInfo field = editor == null ? null : editor.GetField("XMLShaderProperties", BF);
+                    var shaders = field == null ? null : field.GetValue(null) as IDictionary;
+                    var known = new HashSet<string>();
+                    if (shaders != null)
+                        foreach (IDictionary shader in shaders.Values)
+                            foreach (object data in shader.Values)
+                            {
+                                string name = (string)data.GetType().GetField("Name", BF).GetValue(data), type = data.GetType().GetField("Type", BF).GetValue(data).ToString();
+                                if (type != "Keyword" && known.Add(type + name)) names.Add(new KeyValuePair<string, char>("_" + name, type[0]));
+                            }
+                }
+                if (names.Count == 0) return null;
+                List<KeyValuePair<string, char>> found;
+                if (!ofShader.TryGetValue(material.shader, out found))
+                    ofShader[material.shader] = found = names.Where(name => material.HasProperty(name.Key)).ToList();
+                return found.Count == 0 ? null : found;
+            }
+
+            // The textures of the material itself: the same picture, used by several pieces, is written once.
+            static void BeforeTexture(Texture __3) { original = __3; }
+            static bool BeforeSave(Texture __0, string __1)
+            {
+                bool same = __0 == original;
+                original = null;                                        // KKBP may save right after it a converted one
+                if (Target == null || !(__0 is Texture2D) || !same) return true;
+                string first;
+                if (!saved.TryGetValue(__0.GetInstanceID(), out first)) { saved[__0.GetInstanceID()] = __1; return true; }
+                if (first != __1) copies.Add(new KeyValuePair<string, string>(first, __1));
+                return false;
+            }
+
+            public static bool Copied()
+            {
+                for (int i = copies.Count - 1; i >= 0; i--)
+                {
+                    try { File.Copy(copies[i].Key, copies[i].Value, true); }
+                    catch (IOException) { return false; }               // it is still being written
+                    copies.RemoveAt(i);
+                }
+                return true;
+            }
+            public static void Clear() { saved.Clear(); copies.Clear(); ofShader.Clear(); original = null; }
         }
 
         sealed class BakeIsolation

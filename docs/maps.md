@@ -20,12 +20,12 @@ There are two ways to bring scenery to Blender, and you can have both:
 ## Make the library
 
 1. In the [launcher](launcher.md), tick **Maps** and choose the folder of the library.
-2. It opens CharaStudio and shows you the list of your maps. Tick the ones you want. Each one takes about 60 MB of disk.
-3. It takes them out one by one, closes CharaStudio and makes the library. The ones that you already have are not made again.
+2. It opens CharaStudio, or uses the one that you have open with an empty scene, and shows you your maps, each one with the picture that the game or its mod has of it. Tick the ones you want. Each one takes about 60 MB of disk.
+3. It takes them out one by one and makes the library. CharaStudio stays open. The ones that you already have are not made again.
 
 ![The launcher: the folders of the maps, and the maps of one folder](img/launcher-maps.jpg)
 
-The maps of the game are in one folder, and the ones of your mods in another for each author. You can also write a name in **Search**.
+The maps of the game are in one folder, and the ones of your mods in another for each author. Click a folder to go in. You can also write a name in **Search**. A few mods bring no picture of their maps: those have a drawing of a house.
 
 ## Use
 

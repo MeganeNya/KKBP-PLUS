@@ -12,7 +12,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using UnityEngine;
 
-[BepInPlugin("codex.kkbp.studioposes", "KKBP Studio Poses", "1.18.0")]
+[BepInPlugin("codex.kkbp.studioposes", "KKBP Studio Poses", "1.20.0")]
 [BepInProcess("CharaStudio")]
 public sealed partial class StudioPoses : BaseUnityPlugin
 {
@@ -61,6 +61,7 @@ public sealed partial class StudioPoses : BaseUnityPlugin
     void Update()
     {
         BustPhysicsExport.SampleFrame(Time.deltaTime);
+        WatchJob();
         if (_hotkey.Value.IsDown()) Run();
         else if (_faceHotkey.Value.IsDown()) RunFaces();
     }

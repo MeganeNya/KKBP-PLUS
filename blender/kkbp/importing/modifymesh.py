@@ -20,6 +20,7 @@ import re
 
 import bpy
 from .. import common as c
+from ..extras.game_colours import ONLY_CLOTHES
 from ..extras.linkshapekeys import link_keys
 from ..extras.studio_faces_keys import clean_rows, expressions, mark_clean, use_table
 
@@ -32,6 +33,10 @@ class modify_mesh(bpy.types.Operator):
     def execute(self, context):
         try:
             is_kk = c.is_kk()
+            only_clothes = is_kk and context.scene.get(ONLY_CLOTHES)
+            if only_clothes:        #an outfit for the library does not need the expressions of the face, and every step is faster without them
+                c.get_body().shape_key_clear()
+                c.get_body().shape_key_add(name='Basis', from_mix=False)
             self.rename_uv_maps()
 
             self.clean_up_duplicates()
@@ -39,7 +44,8 @@ class modify_mesh(bpy.types.Operator):
             self.separate_hair()
             self.separate_alternate_clothing()
             self.delete_shad_bone()
-            self.combine_shapekeys()
+            if not only_clothes:
+                self.combine_shapekeys()
 
             if is_kk:
                 self.separate_hitboxes()
@@ -905,8 +911,8 @@ class modify_mesh(bpy.types.Operator):
         gag_keys = ['Eye ' + i['patternName'] for i in c.json_file_manager.get_json_file(json_filename) if i['gagEye'] > -1]
         shapekey_block = bpy.data.shape_keys[c.get_body().data.shape_keys.name].key_blocks
         for key in gag_keys:
-            #special exception
-            if 'Fiery' in key:
+            #special exception, and an outfit for the library has none
+            if 'Fiery' in key or key not in shapekey_block:
                 continue
             bpy.context.object.active_shape_key_index = shapekey_block.find(key)
             c.switch(c.get_body(), 'edit')
