@@ -1122,6 +1122,7 @@ def unregister():
     open_scene.unregister_props()
     drop.unregister_props()
     export_cards.unregister_props()
+    dress.unregister_props()
     kk_face.unregister_props()
     other_take.unregister_props()
     for cls in reversed(CLASSES):
@@ -1142,6 +1143,7 @@ def register():
         open_scene.register_props()
         drop.register_props()
         export_cards.register_props()
+        dress.register_props()
         kk_face.register_props()
         other_take.register_props()
         pair_import.register_handlers()

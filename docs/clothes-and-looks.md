@@ -71,9 +71,9 @@ The panel also has a list with every part and its name, as in CharaStudio: top, 
 
 Before **Split into parts**, a click chooses the whole outfit: it is one piece.
 
-Blender does not delete anything: the part is only off, in the view and in the render. The skin that was hidden under it comes back, like the feet in the picture. On a character of another game, the hips and the chest are the exception: under a part that is off they stay hidden. Put something else on there, or go back to **Its own clothes**.
+Blender does not delete anything: the part is only off, in the view and in the render. The skin that was hidden under it comes back, like the feet in the picture.
 
-If you delete the clothes yourself, the body is whole again.
+You can also delete the clothes yourself, with the **Delete** key. The body is whole again, ready for other clothes, and a character of another game has its own clothes back.
 
 ## Change your mind
 

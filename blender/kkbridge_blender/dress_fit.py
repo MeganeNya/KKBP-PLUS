@@ -18,7 +18,6 @@ from mathutils.kdtree import KDTree
 
 NORMALS = 'kkbridge_normal'             # on the corners of the clothes while they are fitted
 COVERED = 'KKBridge under clothes'      # vertex group and modifier: what the clothes hide in the character
-KEPT = 'kkbridge_never_bare'            # in the skin, for each outfit: the points that are not seen again with a part taken off
 MASKS_OFF = 'kkbridge_masks_off'         # on the skin: {outfit: its own Mask modifiers that are off with it}
 HEM = 0.06                              # metres that stay behind a hem: on another body it may end higher
 IN_SHOE = 0.03                          # the same for a sock inside a shoe: both go to the new foot together
@@ -696,7 +695,6 @@ def fit(clothes, body, mannequin, rig, number='00'):
     close |= distance_to(skin_points[close], skin_points) < 0.01
     report['hidden'] = cover(rig, clothes, [skin_mesh, *stay], fitting.in_rig, [foot(1), foot(-1)], number, trimmed, bound, close,
                              {obj.name: hung for obj, _there, _share, _kinds, hung, *_ in ready})
-    skin_mesh[KEPT] = {**(skin_mesh[KEPT].to_dict() if KEPT in skin_mesh else {}), number: np.flatnonzero(close).tolist()}
     report['skin shown'] = uncovered
     return report
 
@@ -978,23 +976,25 @@ def wear(meshes, number):
                 modifier.vertex_group = now if now in obj.vertex_groups else f'{COVERED} {number}'
 
 
-def uncover(rig, meshes, parts, number, reach=0.03):
-    """After taking off a part, or putting it back: what only that part had over it is seen again, up to the hem of the rest.
-    The hips and the chest stay as they were. meshes: the ones of the character; parts: all the ones of this outfit."""
-    if not any(number in obj[KEPT].to_dict() for obj in meshes if KEPT in obj):
-        return                                          # put on with an older version: it is not known what has to stay
-    inside, trees = tools()[0].in_rig, []
-    for part in parts:
+def uncover(rig, meshes, parts, number, whole_outfit, reach=0.03):
+    """The skin that the outfit hides is seen again where nothing of it is left: a part that was taken off, hidden or deleted.
+    Up to the hem of the rest. meshes: the ones of the character; parts: [(mesh, it is seen)], the ones left of this outfit;
+    whole_outfit: all of it is on, and nothing was deleted."""
+    found, trees = tools(), []
+    if found is None:
+        return
+    inside = found[0].in_rig
+    for part, on in parts:
         faces = opaque_faces(part)
         if faces:
-            trees.append((not part.hide_render, BVHTree.FromPolygons(coordinates(part, inside(part, rig)).tolist(), faces)))
+            trees.append((on, BVHTree.FromPolygons(coordinates(part, inside(part, rig)).tolist(), faces)))
     for obj in meshes:
         whole, now, modifier = obj.vertex_groups.get(f'{COVERED} {number}'), f'{COVERED} {number} now', obj.modifiers.get(COVERED)
         if whole is None or modifier is None:
             continue
         if now in obj.vertex_groups:
             obj.vertex_groups.remove(obj.vertex_groups[now])
-        if all(on for on, _tree in trees):
+        if whole_outfit:
             modifier.vertex_group = whole.name
             continue
         vertex, group, weight = weights_of(obj)
@@ -1008,12 +1008,12 @@ def uncover(rig, meshes, parts, number, reach=0.03):
             if on:
                 over |= over_it(tree, places[rows], ways[rows], reach)
         # a foot goes whole into its shoe: where nothing is right over it, the closest part says
-        over |= np.array([on for on, _tree in trees])[near.argmin(0)] & (near.min(0) > 0.002) & (near.min(0) < reach)
+        if trees and len(rows):
+            over |= np.array([on for on, _tree in trees])[near.argmin(0)] & (near.min(0) < reach)
         seen = np.zeros(len(amount), bool)
         seen[rows[~over]] = True
-        if seen.any():
+        if seen.any() and over.any():
             seen[rows[over]] = distance_to(places[seen], places[rows[over]]) < 0.025
-        seen[[row for row in obj.get(KEPT, {}).get(number, ())]] = False
         amount[seen] = 0
         ends = edges_of(obj.data)
         ends = ends[(amount[ends] > 0.5).sum(1) == 1].ravel()

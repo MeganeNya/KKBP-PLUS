@@ -20,6 +20,8 @@ CLOTHES = 'kkbridge_clothes'            # on the collection of an outfit of the 
 INSIDE = 'kkbridge_clothes_inside'      # the same, from UserData/coordinate
 CARD = 'kkbridge_card'                  # on a rig: the card it is from
 NAME = 'kkbridge_outfit_name'           # on the meshes of an outfit that was put on
+FACES = 'kkbridge_faces'                # on that collection: how many faces the whole outfit has
+SEEN = 'kkbridge_clothes_seen'          # on the rig: the clothes that its skin was last hidden for
 WORN = 'kkbridge_outfit'                # on the collection of an outfit of a character that is not from Koikatsu: its number
 MANNEQUIN = Path(__file__).with_name('mannequin.png')
 BODY = 'body'
@@ -456,6 +458,78 @@ def wear(context, rig, number):
     context.view_layer.update()
 
 
+# ---------------------------------------------------------------- the skin under the clothes
+
+def left_of(rig, number):
+    """[(mesh, it is seen)] of what is left of an outfit, without its ink lines, and if that is all of it."""
+    from . import character_outline as contorno
+    collection = next((item for item in outfits_of(rig) if item[WORN] == number), None)
+    meshes = [obj for obj in collection.objects if obj.type == 'MESH' and contorno.SOURCE not in obj] if collection else []
+    parts = [(obj, obj.visible_get() and not obj.hide_render) for obj in meshes]
+    total = sum(len(obj.data.polygons) for obj in meshes)
+    return collection, parts, total
+
+
+def clothes_now(rig):
+    """What a character has on, in one text: when it changes, the skin under the clothes has to be looked at again."""
+    number = worn_by(rig)
+    _collection, parts, total = left_of(rig, number)
+    return f'{number} {total} ' + ' '.join(sorted(obj.name for obj, on in parts if on)) if outfits_of(rig) else ''
+
+
+def skin_follows(scene, rig):
+    """The skin is seen again where its clothes were taken off, hidden or deleted. Without any outfit left it is as it was
+    before, with its own clothes."""
+    from . import dress_fit
+    meshes = [obj for obj in scene.objects if obj.type == 'MESH' and obj.find_armature() == rig
+              and not any(WORN in collection for collection in obj.users_collection)]
+    number = worn_by(rig)
+    if not outfits_of(rig):
+        dress_fit.wear(meshes, None)
+    elif number is not None:
+        collection, parts, total = left_of(rig, number)
+        collection[FACES] = max(total, collection.get(FACES, 0))
+        dress_fit.uncover(rig, meshes, parts, number, total == collection[FACES] and all(on for _obj, on in parts))
+    rig[SEEN] = clothes_now(rig)
+
+
+def dressed(scene):
+    """The characters, not from Koikatsu, that have skin hidden under clothes of ours."""
+    from . import dress_fit
+    return {obj.find_armature() for obj in scene.objects if obj.type == 'MESH' and dress_fit.COVERED in obj.modifiers} - {None}
+
+
+def look_again():
+    context = bpy.context
+    if context.mode == 'OBJECT':
+        for rig in dressed(context.scene):
+            if rig.get(SEEN) != clothes_now(rig):
+                skin_follows(context.scene, rig)
+
+
+@bpy.app.handlers.persistent
+def follow(scene, _depsgraph=None):
+    """Clothes are also hidden or deleted by hand. The change is made a moment later, out of Blender's own update."""
+    screen = bpy.context.screen
+    if screen is None or screen.is_animation_playing or bpy.context.mode != 'OBJECT' or bpy.app.timers.is_registered(look_again):
+        return
+    if any(rig.get(SEEN) != clothes_now(rig) for rig in dressed(scene)):
+        bpy.app.timers.register(look_again, first_interval=0.05)
+
+
+def register_props():
+    bpy.app.handlers.depsgraph_update_post.append(follow)
+
+
+def unregister_props():
+    handlers = bpy.app.handlers.depsgraph_update_post
+    for old in list(handlers):
+        if getattr(old, '__name__', '') == 'follow' and getattr(old, '__module__', '') == __name__:
+            handlers.remove(old)
+    if bpy.app.timers.is_registered(look_again):
+        bpy.app.timers.unregister(look_again)
+
+
 # ---------------------------------------------------------------- the style
 
 def style_of(scene, rig):
@@ -691,10 +765,8 @@ class KKBRIDGE_OT_part(bpy.types.Operator):
                 one.hide_set(False)
         rig = obj.find_armature()
         if rig is not None and not from_koikatsu(rig):  # the body of Koikatsu follows its clothes on its own
-            from . import dress_fit
-            parts = pieces(rig)
-            dress_fit.uncover(rig, [mesh for mesh in context.scene.objects if mesh.type == 'MESH' and mesh.find_armature() == rig
-                                    and not any(WORN in collection for collection in mesh.users_collection)], parts, worn_by(rig))
+            context.view_layer.update()
+            skin_follows(context.scene, rig)
         return {'FINISHED'}
 
 
