@@ -527,7 +527,8 @@ def skin_follows(scene, rig):
     elif number is not None:
         collection, parts, total = left_of(rig, number)
         collection[FACES] = max(total, collection.get(FACES, 0))
-        dress_fit.uncover(rig, meshes, parts, number, total == collection[FACES] and all(on for _obj, on in parts))
+        from . import dress_fix
+        dress_fit.uncover(rig, meshes, parts, number, total == collection[FACES] and all(on for _obj, on in parts), dress_fix.marks_of(collection, meshes))
     rig[SEEN] = clothes_now(rig)
 
 
@@ -1002,6 +1003,9 @@ class KKBRIDGE_PT_clothes(bpy.types.Panel):
         elif splitter() is not None:
             layout.operator(KKBRIDGE_OT_split.bl_idname, icon='MOD_EXPLODE')
         layout.label(text='Or drag one from the library onto it' if context.mode == 'OBJECT' else 'To drag one, go to Object Mode')
+        if not from_koikatsu(rig):
+            from . import dress_fix
+            dress_fix.draw(layout, context, rig)
 
 
 CLASSES = (KKBRIDGE_OT_card_of, KKBRIDGE_OT_put_on, KKBRIDGE_OT_wear, KKBRIDGE_OT_split, KKBRIDGE_OT_part, KKBRIDGE_OT_keep_dressed, KKBRIDGE_OT_dress_cancel, KKBRIDGE_PT_clothes)

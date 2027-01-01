@@ -6,7 +6,7 @@ From a character in Blender to the same character with clothes of Koikatsu and t
 
 *The same sweater from the first picture to the last. The character here is the free [mannequin of Quaternius](https://quaternius.com/packs/universalanimationlibrary2.html), which is not from Koikatsu.*
 
-[Before you start](#before-you-start) · [Your coordinates, saved once](#your-coordinates-saved-once) · [1. Put the clothes on](#1-put-the-clothes-on) · [2. Choose the look](#2-choose-the-look) · [3. See it](#3-see-it) · [Save it dressed](#save-it-dressed) · [Take off one part](#take-off-one-part) · [Change your mind](#change-your-mind) · [Which look do the clothes take?](#which-look-do-the-clothes-take)
+[Before you start](#before-you-start) · [Your coordinates, saved once](#your-coordinates-saved-once) · [1. Put the clothes on](#1-put-the-clothes-on) · [2. Choose the look](#2-choose-the-look) · [3. See it](#3-see-it) · [Save it dressed](#save-it-dressed) · [Take off one part](#take-off-one-part) · [Fix holes and skin that comes through](#fix-holes-and-skin-that-comes-through) · [Change your mind](#change-your-mind) · [Which look do the clothes take?](#which-look-do-the-clothes-take)
 
 ## Before you start
 
@@ -126,6 +126,35 @@ Blender does not delete anything: the part is only off, in the view and in the r
 
 You can also delete the clothes yourself, with the **Delete** key. The body is whole again, ready for other clothes, and a character of another game has its own clothes back.
 
+## Fix holes and skin that comes through
+
+On a character of another game, KKBridge leaves the clothes over the skin on its own. In some poses a little skin can still come through, or a piece of it can be missing. You correct it with clicks, where you see it:
+
+![In Blender: Fix by hand is pressed, a click puts the shoulder under the sweater, and another brings back the skin of the wrist](img/clothes-fix.webp)
+
+1. Put the character in the pose where it looks wrong.
+2. Press **Fix by hand**, in **N > KKBridge > Clothes**.
+3. Move the circle over the place, and click:
+
+| The circle says | One click |
+|---|---|
+| Red: **It comes through** | The skin goes under, and the cloth that was sunk there comes out |
+| Yellow: **A hole** | The skin that was missing comes back |
+| **Nothing wrong here** | Nothing. To decide yourself: **Shift + click** hides the skin in the circle, **Ctrl + click** brings it back |
+
+4. Press **Finish**, or the **Esc** key.
+
+![The same dance before and after the two clicks](img/clothes-fix-dance.webp)
+
+*Before and after the two clicks. The rest of the dance follows.*
+
+- **A mistake?** **Ctrl + Z**, or the **X** of that correction in the list. **Take back all** leaves the outfit as it was.
+- The corrections belong to that outfit on that character, and they are saved in your .blend.
+- **Circle** is the size, for bigger or smaller places.
+- It corrects skin and clothes. It does not correct one garment that comes through another.
+
+**[Watch the whole video](video/fix-clothes.mp4)** (1 minute, no sound)
+
 ## Change your mind
 
 | I want | Press |
@@ -169,6 +198,7 @@ On a character of another game, the look changes **only the clothes**: its skin,
 | **Apply style** is grey | Go to **Object Mode**. If you imported a scenery in Eevee, import it again in Cycles |
 | I pressed **Apply style** and I see no change | Turn on **Rendered**, or press **F12** |
 | The hair of the character shows through a wig | The wig came with the outfit. Hide the hair of the character in the list of objects, at the top right |
-| Skin comes through the clothes here and there | It happens with bodies that are very different, or with stiff parts. Another outfit may fit better |
+| Skin comes through the clothes, or a piece of it is missing | Click it with **Fix by hand**: [how](#fix-holes-and-skin-that-comes-through) |
+| The skirt or the trousers are sunk in the body | It was put on with a KKBridge older than 0.29. Put the same outfit on again |
 
 More in [Help](help.md). [Back to the start](../README.md)

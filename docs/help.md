@@ -52,6 +52,7 @@ Look for what happens to you. If it is not here, [open an issue](../../../issues
 | I do not see the sliders beside the head | They are in a hidden layer so that they do not get in the way | Select the rig and, in Pose Mode, turn on **Face values** in **N > Item > Rig Layers** |
 | I do not know how to put the Showcase look | It is a button of KKBridge | [Step by step](clothes-and-looks.md#2-choose-the-look) |
 | I want to take off only the skirt, or the shoes | The outfit comes in one piece | Press **Split into parts**: [take off one part](clothes-and-looks.md#take-off-one-part) |
+| Skin comes through the clothes, or there are holes | The body is very different, or the pose is extreme | Click it with **Fix by hand**: [how](clothes-and-looks.md#fix-holes-and-skin-that-comes-through) |
 | An outfit of the library asks for CharaStudio | It is only its card, or Blender was open when you updated | [Save it in 3D](clothes-and-looks.md#your-coordinates-saved-once), or open Blender again |
 | The new clothes do not look like the character | It had no look, or it had another one | Choose one and press **Apply style**: [which look do the clothes take?](clothes-and-looks.md#which-look-do-the-clothes-take) |
 | The Showcase look lost its lights when I moved the camera | They are placed from the camera | Press **Apply style** again |

@@ -1,7 +1,7 @@
 bl_info = {
     'name': 'KKBridge: import corrected animation',
     'author': 'Codex',
-    'version': (0, 28, 2),
+    'version': (0, 30, 0),
     'blender': (5, 2, 0),
     'location': '3D View > N > KKBridge',
     'description': 'Imports body motion and original face channels with VMD and a KKBridge capture.',
@@ -1082,13 +1082,13 @@ for _module in ('game_paths', 'game_bundle', 'game_program', 'camera_vmd', 'gall
                 'scenery_animation', 'scenery_veils', 'scenery_focus', 'scenery_post', 'scenery_rtx',
                 'character_colour', 'character_pbr', 'character_toon', 'character_kkbp', 'character_showcase',
                 'character_reference', 'character_manual',
-                'scenery_panel', 'vmd_skeleton', 'open_scene', 'drop', 'export_cards', 'dress'):
+                'scenery_panel', 'vmd_skeleton', 'open_scene', 'drop', 'export_cards', 'dress', 'dress_fit', 'dress_fix'):
     if __name__ + '.' + _module in sys.modules:
         importlib.reload(sys.modules[__name__ + '.' + _module])
-from . import gallery, kkbp_take, kk_face, other_take, kkbp_scene, scenery_panel, vmd_skeleton, open_scene, drop, export_cards, ready_clothes, dress, library_news
+from . import gallery, kkbp_take, kk_face, other_take, kkbp_scene, scenery_panel, vmd_skeleton, open_scene, drop, export_cards, ready_clothes, dress, dress_fix, library_news
 
 CLASSES = (*PAIR_CLASSES, *kkbp_take.CLASSES, *kk_face.CLASSES, *other_take.CLASSES, *kkbp_scene.CLASSES,
-           *scenery_panel.CLASSES, *open_scene.CLASSES, *gallery.CLASSES, *drop.CLASSES, *export_cards.CLASSES, *ready_clothes.CLASSES, *dress.CLASSES,
+           *scenery_panel.CLASSES, *open_scene.CLASSES, *gallery.CLASSES, *drop.CLASSES, *export_cards.CLASSES, *ready_clothes.CLASSES, *dress.CLASSES, *dress_fix.CLASSES,
            KKBRIDGE_OT_import_prepare, KKBRIDGE_OT_prepare, KKBRIDGE_OT_tidy, KKBRIDGE_OT_import, KKBRIDGE_PT_panel)
 
 
@@ -1123,6 +1123,7 @@ def unregister():
     drop.unregister_props()
     export_cards.unregister_props()
     dress.unregister_props()
+    dress_fix.unregister_props()
     kk_face.unregister_props()
     other_take.unregister_props()
     library_news.unregister()
@@ -1145,6 +1146,7 @@ def register():
         drop.register_props()
         export_cards.register_props()
         dress.register_props()
+        dress_fix.register_props()
         kk_face.register_props()
         other_take.register_props()
         pair_import.register_handlers()
