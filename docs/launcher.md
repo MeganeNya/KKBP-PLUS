@@ -19,7 +19,7 @@ The AppImage brings the parts inside, so it also installs without internet. [MMD
 | KKBP Plus | [The importer](characters.md), Click to Play, [Studio Export](studio-export.md), [Studio Motion](studio-motion.md) and Studio Poses |
 | KKBridge | [Whole scenes](../blender/kkbridge_blender/README.md), in Blender and in CharaStudio |
 | Characters | Several of your characters, chosen by their card, in Blender's asset library: [which outfits they bring](#characters) |
-| Outfits | The clothes saved in your Koikatsu, [in the asset library](#outfits) with their picture. [Drag one onto a character](../blender/kkbridge_blender/README.md#clothes-on-any-character) |
+| Outfits | Your coordinates, the clothes saved in your Koikatsu, [in the asset library](#outfits) with their picture. [Drag one onto a character](../blender/kkbridge_blender/README.md#clothes-on-any-character) |
 | Poses, Animations, Loops | [The library](poses-and-animations.md) with what your game has |
 | Maps | [The maps](maps.md) of your game, as a library |
 | KK Sliders | [Sliders for characters of other games](../blender/kk_sliders/README.md) |
@@ -55,7 +55,7 @@ All of them come in one character, and in Blender you [change from one to anothe
 
 ![The launcher: your outfits with their pictures and their folders, in 3D or only their cards, and the hair of the outfit](img/launcher-outfits.jpg)
 
-**Outfits** shows the clothes of `UserData/coordinate`, also with their pictures and folders. Nothing is ticked at first: tick the ones you want, or **All**. Then choose what goes in the library:
+**Outfits** shows your coordinates, the clothes saved in `UserData/coordinate`, also with their pictures and folders. Nothing is ticked at first: tick the ones you want, or **All**. Then choose what goes in the library:
 
 | What goes in the library | How long | When you drag one onto a character |
 |---|---|---|

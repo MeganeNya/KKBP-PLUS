@@ -51,6 +51,8 @@ Look for what happens to you. If it is not here, [open an issue](../../../issues
 | The faces do nothing | The character has no face control yet | Press **Add face control**, in **KKBP Extras** |
 | I do not see the sliders beside the head | They are in a hidden layer so that they do not get in the way | Select the rig and, in Pose Mode, turn on **Face values** in **N > Item > Rig Layers** |
 | I do not know how to put the Showcase look | It is a button of KKBridge | [Step by step](clothes-and-looks.md#2-choose-the-look) |
+| I want to take off only the skirt, or the shoes | The outfit comes in one piece | Press **Split into parts**: [take off one part](clothes-and-looks.md#take-off-one-part) |
+| An outfit of the library asks for CharaStudio | It is only its card, or Blender was open when you updated | [Save it in 3D](clothes-and-looks.md#your-coordinates-saved-once), or open Blender again |
 | The new clothes do not look like the character | It had no look, or it had another one | Choose one and press **Apply style**: [which look do the clothes take?](clothes-and-looks.md#which-look-do-the-clothes-take) |
 | The Showcase look lost its lights when I moved the camera | They are placed from the camera | Press **Apply style** again |
 | Cycles is very slow | It is rendering with the processor | **Edit > Preferences > System > Cycles Render Devices**, and choose your graphics card |

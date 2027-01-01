@@ -184,9 +184,11 @@ Drag an outfit of Koikatsu onto a character and it wears it. The character can b
 
 *Blender's own window. The minute of waiting is cut.*
 
+With your [coordinates saved in 3D](../../docs/clothes-and-looks.md#your-coordinates-saved-once) by the launcher, drag one from the **Asset Browser** onto the character: it takes around 10 seconds, and CharaStudio can be closed. From an outfit card:
+
 1. Open **CharaStudio**, on any scene. Your scene there does not change.
 2. In Blender, in **Object Mode**, click the character.
-3. Drag an outfit card from `UserData/coordinate` to the 3D view. You can also press **N > KKBridge > Clothes > Put on clothes**, or drag it from the asset library that the [launcher](../../docs/launcher.md#outfits) makes.
+3. Drag an outfit card from `UserData/coordinate` to the 3D view. You can also press **N > KKBridge > Clothes > Put on clothes**.
 4. Wait about a minute. The panel **Clothes** says what it is doing.
 
 | The character is | What happens |

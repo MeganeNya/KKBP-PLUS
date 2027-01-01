@@ -19,7 +19,7 @@ It is the one that makes the 3D model, with your game and your mods. A card only
 | I want to | CharaStudio |
 |---|---|
 | Drop a character card on Blender | **Open**, on any scene |
-| Put clothes on a character | **Open**, on any scene |
+| Put clothes on a character | Closed, if the launcher [saved the outfit in 3D](clothes-and-looks.md#your-coordinates-saved-once). From its card, **open**, on any scene |
 | Export a character or a scene | **Open** |
 | Make the library of poses, animations or maps | The launcher opens it, or uses the one that is **open** with an empty scene |
 | Import what I already exported | Closed is fine |

@@ -6,31 +6,62 @@ From a character in Blender to the same character with clothes of Koikatsu and t
 
 *The same sweater from the first picture to the last. The character here is the free [mannequin of Quaternius](https://quaternius.com/packs/universalanimationlibrary2.html), which is not from Koikatsu.*
 
-[Before you start](#before-you-start) · [1. Put the clothes on](#1-put-the-clothes-on) · [2. Choose the look](#2-choose-the-look) · [3. See it](#3-see-it) · [Save it dressed](#save-it-dressed) · [Take off one part](#take-off-one-part) · [Change your mind](#change-your-mind) · [Which look do the clothes take?](#which-look-do-the-clothes-take)
+[Before you start](#before-you-start) · [Your coordinates, saved once](#your-coordinates-saved-once) · [1. Put the clothes on](#1-put-the-clothes-on) · [2. Choose the look](#2-choose-the-look) · [3. See it](#3-see-it) · [Save it dressed](#save-it-dressed) · [Take off one part](#take-off-one-part) · [Change your mind](#change-your-mind) · [Which look do the clothes take?](#which-look-do-the-clothes-take)
 
 ## Before you start
 
 1. Install **KKBP Plus**, **KKBridge** and **KK Sliders** with the [launcher](launcher.md). KK Sliders is only for characters of other games: it measures their body.
-2. Open **CharaStudio**, on any scene, and leave it open. It makes the clothes. Your scene there does not change.
-3. In Blender, have your character in the file:
+2. In Blender, have your character in the file:
    - **From Koikatsu**: [drop its card on Blender](../blender/kkbridge_blender/README.md#drag-and-drop), or [import it](characters.md).
    - **From another game**: open the .blend file where you have it.
 
+## Your coordinates, saved once
+
+The outfits that you save in Koikatsu are its **coordinates**: the cards of `UserData/coordinate`. The [launcher](launcher.md#outfits) makes them in 3D and leaves them in Blender's asset library. It is done once for each one, and after that **CharaStudio can be closed**.
+
+1. In the launcher, tick **Outfits**:
+
+![The boxes Characters and Outfits of the launcher, ticked](img/launcher-boxes-people.jpg)
+
+2. Tick your coordinates by their picture, and leave **The clothes, in 3D**. Press **Install**.
+
+![The launcher: the coordinates with their pictures and their folders, three of them ticked](img/launcher-outfits.jpg)
+
+3. In Blender, open an **Asset Browser** and choose the library **KKBP Plus** and its catalog **Outfits**.
+
+You can also put on an outfit without the launcher, from its card. Then CharaStudio has to be open each time, because it makes the clothes at that moment:
+
+| Where the outfit is | How long | CharaStudio |
+|---|---|---|
+| In the library, as **The clothes, in 3D** | Around 10 seconds | Closed |
+| In the library, as **Only their cards** | Around a minute | Open, on any scene |
+| The card, from its folder | Around a minute | Open, on any scene |
+
 ## 1. Put the clothes on
 
-1. Be in **Object Mode** and click the character, so that it is selected.
+### From the library
+
+1. Be in **Object Mode**.
+2. Drag the outfit from the **Asset Browser** and let it go on the character. Or select the character, and double-click the outfit.
+
+### From its card
+
+Open CharaStudio, on any scene, and leave it open. Your scene there does not change.
+
+1. In **Object Mode**, click the character, so that it is selected.
 2. Press **N** with the mouse on the 3D view, and open the tab **KKBridge** and the panel **Clothes**.
 3. Press **Put on clothes** and choose an outfit card. They are in the folder of your game, in `UserData/coordinate`.
 4. Wait about a minute. The panel says what it is doing. The window of CharaStudio can be behind the others.
 
 ![The Clothes panel, with its parts numbered](img/clothes-panel.jpg)
 
-You can also drag the outfit:
+You can also drag the card from its folder. It goes on the character that is selected:
 
 ![In Blender: an outfit card is dragged from its folder to the 3D view, and the mannequin wears it](img/clothes-drop.webp)
 
-- **The card, from its folder**: it goes on the character that is selected.
-- **From the asset library** that the [launcher](launcher.md#outfits) makes: let it go on the character that has to wear it, or select the character and double-click the outfit. If the launcher saved it in 3D, it takes seconds and CharaStudio can be closed.
+What happens in that minute, in pictures: **[How the clothes get to another body](../blender/kkbridge_blender/README.md#how-the-clothes-get-to-another-body)**
+
+### The other outfits
 
 The outfits that the character had are not lost. Each one is a collection in the list of objects, at the top right, with its name: `Outfit 00 · School uniform`, `Outfit 01 · Idol`. **Change outfit** goes from one to another.
 
@@ -45,13 +76,11 @@ Some outfits bring hair. On a character from Koikatsu, the panel **Clothes** has
 
 It is for the hair that its author marked to match the character, with the mod Hair Accessory Customizer. The rest keeps its own colour.
 
-What happens in that minute, in pictures: **[How the clothes get to another body](../blender/kkbridge_blender/README.md#how-the-clothes-get-to-another-body)**
-
 ## 2. Choose the look
 
 You can skip this step: the clothes already have [a look](#which-look-do-the-clothes-take).
 
-1. With the character selected, go down in the same tab, to **KKBridge animation > Look of the selected character**.
+1. In **Object Mode**, click the character. Then go down in the same tab, to **KKBridge animation > Look of the selected character**.
 2. Open the list and choose one. **Showcase** is the one of our renders.
 3. Press **Apply style**. It takes the scene to Cycles on its own, and puts the lights of that look.
 
@@ -134,6 +163,7 @@ On a character of another game, the look changes **only the clothes**: its skin,
 | What happens | What to do |
 |---|---|
 | *CharaStudio does not answer* | Open it, on any scene, and try again |
+| It asks for CharaStudio with an outfit that is in the library | In the launcher, that outfit says **Only its card**: make it with **The clothes, in 3D**. If it is already in 3D and you have just updated KKBridge, save and open Blender again: it was still using the former version |
 | It asks to enable KK Sliders | Enable it in **Edit > Preferences > Add-ons**. It needs CharaStudio opened once with Studio Poses installed |
 | I cannot drag an outfit onto the character | Go to **Object Mode** |
 | **Apply style** is grey | Go to **Object Mode**. If you imported a scenery in Eevee, import it again in Cycles |

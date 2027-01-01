@@ -7,8 +7,9 @@ Takes Koikatsu to Blender: whole CharaStudio scenes, characters, poses and anima
 | Guides | |
 |---|---|
 | Whole scenes | [KKBridge](blender/kkbridge_blender/README.md) · [One export, many uses](blender/kkbridge_blender/README.md#one-export-many-uses) · [Looks for Cycles](blender/kkbridge_blender/README.md#six-looks-for-cycles) · [The Realistic look](docs/realistic-look.md) · [Make your own look](docs/manual-look.md) |
-| Characters | [Import](docs/characters.md) · [Clothes and looks](docs/clothes-and-looks.md) · [Faces](docs/faces.md) · [Live physics](docs/physics.md) · [Sliders](docs/sliders.md) · [KK Print](docs/kk-print.md) |
-| Library | [Your characters](docs/characters.md#choose-them-in-the-launcher) · [Your outfits](docs/launcher.md#outfits) · [Poses](docs/poses-and-animations.md#poses-the-character-stays-still) · [Animations](docs/poses-and-animations.md#animations-the-character-moves) · [Maps](docs/maps.md) |
+| Characters | [Import](docs/characters.md) · [Faces](docs/faces.md) · [Live physics](docs/physics.md) · [Sliders](docs/sliders.md) · [KK Print](docs/kk-print.md) |
+| Clothes | [Step by step](docs/clothes-and-looks.md) · [Choose your coordinates in the launcher](docs/clothes-and-looks.md#your-coordinates-saved-once) · [Change the look](docs/clothes-and-looks.md#2-choose-the-look) · [Take off one part](docs/clothes-and-looks.md#take-off-one-part) · [Save it dressed](docs/clothes-and-looks.md#save-it-dressed) · [The hair of an outfit](docs/clothes-and-looks.md#the-hair-of-an-outfit) |
+| Library | [Your characters](docs/characters.md#choose-them-in-the-launcher) · [Your outfits (coordinates)](docs/launcher.md#outfits) · [Poses](docs/poses-and-animations.md#poses-the-character-stays-still) · [Animations](docs/poses-and-animations.md#animations-the-character-moves) · [Maps](docs/maps.md) |
 | Launcher | [The boxes](docs/launcher.md) · [Drop your cards on it](docs/launcher.md#drop-your-cards-on-the-window) · [Cards of Koikatsu Sunshine](docs/launcher.md#cards-of-koikatsu-sunshine) · [With CharaStudio and Blender open](docs/launcher.md#charastudio-and-blender-open) · [If something goes wrong](docs/launcher.md#if-something-goes-wrong-the-log) |
 | In CharaStudio | [Studio Export](docs/studio-export.md) · [Studio Motion](docs/studio-motion.md) · [Partial Replace](docs/partial-replace.md) |
 
